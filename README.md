@@ -1,38 +1,26 @@
-# Number Battle Online - Stage 1
+# Number Battle Online - Free Edition
 
-A mobile-first 1 vs 1 number guessing game starter.
+Mobile-first 1 vs 1 number guessing game. This edition uses Cloudflare Pages Functions + D1 and does not require Firebase or a paid Firebase plan.
 
-## Included now
-- Mobile-friendly game screens
-- Create private room with a 6-digit code
-- Join friend's room
+## Included
+- Create a private room with a six-digit code
+- Join a friend's room
 - Basic random matchmaking
-- Server-side secret number storage
+- Server-side secret numbers (not returned by the API)
 - Higher / Lower hints and alternating turns
-- Firebase callable backend source
-- Firebase Hosting configuration
+- Mobile-friendly interface and shareable invite link
 
-## Not deployed yet
-This project is not yet connected to your Firebase account, so online play will not work until setup and deployment are completed. Android APK packaging is the next stage after the website is connected and tested.
+## Free-tier notes
+Cloudflare Workers Free currently includes 100,000 Worker/Pages Function requests per day. D1 Free currently includes 5 million rows read/day, 100,000 rows written/day, and 5 GB total storage. If a limit is reached, API requests may stop until the daily reset. These are provider limits, not a promise of unlimited free usage. Do not upgrade to a paid plan or add a payment method for this setup.
 
-## Setup
-1. Create a Firebase project: https://console.firebase.google.com/
-2. Add a Web App. Copy apiKey, authDomain, projectId and appId into `src/firebase.js`.
-3. Enable Authentication > Sign-in method > Anonymous.
-4. Create a Realtime Database. Set its rules using `database.rules.json`.
-5. In `functions/src/index.ts`, change `initializeApp();` to `initializeApp({databaseURL: "YOUR_REALTIME_DATABASE_URL"});` using the exact URL shown in Firebase.
-6. Deploy from a Node.js environment (GitHub Codespaces works in a phone browser):
-   - `npm install`
-   - `npm run build`
-   - `cd functions && npm install && npm run build && cd ..`
-   - `npm install -g firebase-tools`
-   - `firebase login`
-   - `firebase deploy`
-7. Open the Firebase Hosting URL on both phones. Create a room on one phone and join from the other.
-
-Firebase Cloud Functions deployment may require the Blaze billing plan. Check current pricing before enabling billing. Do not enter payment details unless you understand the potential charges.
+## Deploy from a phone
+1. Push this complete folder to a GitHub repository. Keep the `functions/api/[[path]].js`, `migrations/0001_init.sql`, `src/`, `index.html`, and `package.json` paths exactly as shown.
+2. Create a free Cloudflare account and open Workers & Pages > Create > Pages > Connect to Git.
+3. Select the GitHub repository. Framework preset: **Vite**. Build command: `npm run build`. Build output directory: `dist`. Deploy.
+4. In the Pages project, open Settings > Functions > D1 database bindings. Add a binding named `DB` and select a D1 database. If no database exists, create one under Workers & Pages > D1 SQL Database. Keep the Workers Free plan.
+5. Open the D1 database's Console and run the full SQL in `migrations/0001_init.sql` once.
+6. Trigger a new Pages deployment (Deployments > Retry deployment) after adding the binding.
+7. Open the `*.pages.dev` URL on two phones. Create a room on one and join with its six-digit code on the other.
 
 ## Important
-This is an initial development build, not a production-certified release. Before a public launch, add automated tests, room expiration, reconnect handling, rate limiting, stronger matchmaking concurrency controls and monitoring. Secret numbers are stored separately and client database reads/writes are denied; game actions go through authenticated callable functions.
-
-The app currently implements Classic mode (1–100). Expert mode, leaderboard, chat and Android APK packaging are planned for subsequent stages.
+This is a prototype, not a production-certified game. It uses a browser-generated random player token as a lightweight guest identity. Do not use it for prizes, payments, or sensitive information. Add stronger identity, abuse protection, room expiry, rate limiting, monitoring, and automated tests before public launch. Classic mode supports numbers 1–100 only. APK packaging can be considered after the website is tested.
