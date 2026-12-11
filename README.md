@@ -1,26 +1,39 @@
-# Number Battle Online - Free Edition
+# MISTRADER Number Battle
 
-Mobile-first 1 vs 1 number guessing game. This edition uses Cloudflare Pages Functions + D1 and does not require Firebase or a paid Firebase plan.
+Mobile-first online 1 vs 1 number guessing game. The top brand is **MISTRADER**.
 
-## Included
-- Create a private room with a six-digit code
-- Join a friend's room
-- Basic random matchmaking
-- Server-side secret numbers (not returned by the API)
-- Higher / Lower hints and alternating turns
-- Mobile-friendly interface and shareable invite link
+## Project structure
 
-## Free-tier notes
-Cloudflare Workers Free currently includes 100,000 Worker/Pages Function requests per day. D1 Free currently includes 5 million rows read/day, 100,000 rows written/day, and 5 GB total storage. If a limit is reached, API requests may stop until the daily reset. These are provider limits, not a promise of unlimited free usage. Do not upgrade to a paid plan or add a payment method for this setup.
+Keep every folder and file in this structure. Do not flatten files when uploading to GitHub.
 
-## Deploy from a phone
-1. Push this complete folder to a GitHub repository. Keep the `functions/api/[[path]].js`, `migrations/0001_init.sql`, `src/`, `index.html`, and `package.json` paths exactly as shown.
-2. Create a free Cloudflare account and open Workers & Pages > Create > Pages > Connect to Git.
-3. Select the GitHub repository. Framework preset: **Vite**. Build command: `npm run build`. Build output directory: `dist`. Deploy.
-4. In the Pages project, open Settings > Functions > D1 database bindings. Add a binding named `DB` and select a D1 database. If no database exists, create one under Workers & Pages > D1 SQL Database. Keep the Workers Free plan.
-5. Open the D1 database's Console and run the full SQL in `migrations/0001_init.sql` once.
-6. Trigger a new Pages deployment (Deployments > Retry deployment) after adding the binding.
-7. Open the `*.pages.dev` URL on two phones. Create a room on one and join with its six-digit code on the other.
+- `index.html`
+- `src/main.js`
+- `src/api.js`
+- `src/style.css`
+- `functions/api/[[path]].js`
+- `migrations/0001_init.sql`
+- `package.json`
+
+## Deploy using Cloudflare Pages (free-tier setup)
+
+1. Push this entire project to a GitHub repository with the folder structure unchanged.
+2. In Cloudflare, open **Workers & Pages** > **Create application** > **Pages** > **Connect to Git**.
+3. Select the GitHub repository.
+4. Framework preset: **Vite**.
+5. Build command: `npm run build`
+6. Build output directory: `dist`
+7. Deploy.
+8. In the Pages project, open **Settings** > **Functions** > **D1 database bindings**.
+9. Create a D1 database named `mistrader-number-battle`.
+10. Add a binding with variable name exactly `DB`, and select that database.
+11. Open the D1 database > Console and run the SQL from `migrations/0001_init.sql`.
+12. Redeploy the Pages project after binding and migration setup.
+
+The API will not work until the D1 binding and SQL migration are completed.
 
 ## Important
-This is a prototype, not a production-certified game. It uses a browser-generated random player token as a lightweight guest identity. Do not use it for prizes, payments, or sensitive information. Add stronger identity, abuse protection, room expiry, rate limiting, monitoring, and automated tests before public launch. Classic mode supports numbers 1–100 only. APK packaging can be considered after the website is tested.
+
+- Use Cloudflare **Pages**, not a regular Worker deployment.
+- Do not change `index.html` to point at `/main.js`; it must load `/src/main.js`.
+- Keep `functions/api/[[path]].js` exactly at that path.
+- This starter is intended for a free-tier deployment, subject to Cloudflare's current free plan limits.
