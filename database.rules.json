@@ -1,0 +1,14 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      ".read": false,
+      ".write": false
+    },
+    "privateSecrets": {
+      ".read": false,
+      ".write": false
+    }
+  }
+}
