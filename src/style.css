@@ -63,3 +63,14 @@ footer{margin-top:auto;padding:24px 0 18px;text-align:center;color:#56647b;font-
 .trophy{font-size:42px}
 .result .primary{max-width:240px}
 @media(max-width:420px){.page{padding:0 15px}.hero{margin-top:48px}.panel{padding:19px}.features{gap:7px}.features div{padding:10px 7px}.features span{font-size:9px}.share-row{align-items:flex-start;flex-direction:column}.game-head h1{font-size:44px}}
+
+.avatar-picker{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #2b3a51;border-radius:12px;background:#0b1423}
+.avatar-picker img,.player-avatar{width:48px;height:48px;border-radius:50%;object-fit:cover;border:1px solid #42d6c3;flex:none}
+.avatar-picker img{display:none}
+.avatar-picker input{height:auto;padding:8px;font-size:11px;border:0;background:transparent;max-width:100%}
+.avatar-picker small{display:block;color:#8191a8;font-size:10px;line-height:1.5}
+.avatar-picker .small-btn{min-height:34px;padding:0 10px;font-size:10px}
+.player-identity{display:flex;align-items:center;gap:10px;min-width:0}
+.player-identity>div:last-child{display:flex;flex-direction:column;gap:5px;min-width:0}
+.player-avatar{width:42px;height:42px}
+.player-avatar.initials{display:grid;place-items:center;background:#20344a;color:#42d6c3;font-weight:900;font-size:17px}
