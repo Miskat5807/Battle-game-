@@ -6,6 +6,9 @@ const $ = (selector) => document.querySelector(selector);
 let room = "";
 let selectedRounds = 2;
 let pollTimer = null;
+let countdownTimer = null;
+let audioContext = null;
+let lastBeepSecond = null;
 const AVATAR_KEY = "mistrader-number-battle-avatar-v1";
 let selectedAvatar = localStorage.getItem(AVATAR_KEY) || "";
 const NAME_KEY = "mistrader-number-battle-name";
@@ -19,7 +22,48 @@ function showMessage(message) {
 }
 function stopPolling() {
   if (pollTimer) clearInterval(pollTimer);
+  if (countdownTimer) clearInterval(countdownTimer);
   pollTimer = null;
+  countdownTimer = null;
+  lastBeepSecond = null;
+}
+function unlockGameAudio() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (AudioCtx && !audioContext) audioContext = new AudioCtx();
+    if (audioContext && audioContext.state === "suspended") audioContext.resume();
+  } catch {}
+}
+function playTimerBeep(secondsLeft) {
+  try {
+    unlockGameAudio();
+    if (!audioContext || audioContext.state !== "running") return;
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.value = secondsLeft <= 2 ? 1050 : 780;
+    gain.gain.setValueAtTime(secondsLeft <= 2 ? 0.13 : 0.075, audioContext.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.11);
+    oscillator.connect(gain); gain.connect(audioContext.destination);
+    oscillator.start(); oscillator.stop(audioContext.currentTime + 0.12);
+  } catch {}
+}
+function startTurnCountdown(deadline) {
+  if (countdownTimer) clearInterval(countdownTimer);
+  lastBeepSecond = null;
+  const tick = () => {
+    const el = $("#turn-timer");
+    if (!el) { clearInterval(countdownTimer); countdownTimer = null; return; }
+    const seconds = Math.max(0, Math.ceil((Number(deadline) - Date.now()) / 1000));
+    el.textContent = "00:" + String(seconds).padStart(2, "0");
+    el.classList.toggle("urgent", seconds <= 5);
+    if (seconds > 0 && seconds <= 5 && lastBeepSecond !== seconds) {
+      lastBeepSecond = seconds;
+      playTimerBeep(seconds);
+    }
+  };
+  tick();
+  countdownTimer = setInterval(tick, 150);
 }
 function safe(value) {
   return String(value ?? "").replace(/[&<>"']/g, (c) => ({
@@ -251,13 +295,19 @@ async function refreshRoom() {
     } else if (data.state === "finished") {
       controls = `<div class="result"><div class="result-orbit"><div class="trophy">${data.youWon ? "🏆" : "✦"}</div></div><div class="section-kicker">BATTLE COMPLETE</div><h2>${data.youWon ? "VICTORY IS YOURS" : "MATCH FINISHED"}</h2><p><b>${safe(data.winnerName)}</b> found the secret number.</p><div class="result-stats"><div><strong>${(data.history || []).length}</strong><span>TOTAL GUESSES</span></div><div><strong>${data.players?.length || 2}</strong><span>PLAYERS</span></div></div><button id="back-home" class="primary">Return to home <b>→</b></button></div>`;
     }
+    if (data.state === "playing" && data.game?.deadline) {
+      controls = '<div class="turn-clock"><span>TIME LEFT</span><strong id="turn-timer">00:30</strong><small>Last 5 seconds: faster warning beeps</small></div>' + controls;
+    }
     $("#play-area").innerHTML = controls;
+    if (data.state === "playing" && data.game?.deadline) startTurnCountdown(data.game.deadline);
+    else if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; lastBeepSecond = null; }
     $("#history").innerHTML = (data.history || []).slice().reverse().map((item) =>
       `<div class="history-item"><span>${safe(item.playerName)} guessed <b>${item.number}</b></span><strong>${safe(item.hint)}</strong></div>`
     ).join("") || `<p class="empty">No guesses yet. The battle is about to begin.</p>`;
     if ($("#start-match")) $("#start-match").onclick = async () => { try { await api("start", { roomId: room }); await refreshRoom(); } catch (error) { showMessage(error.message); } };
     if ($("#next-round")) $("#next-round").onclick = async () => { try { await api("next-round", { roomId: room }); await refreshRoom(); } catch (error) { showMessage(error.message); } };
     if ($("#lock-secret")) $("#lock-secret").onclick = async () => {
+      unlockGameAudio();
       try {
         const number = Number($("#secret-number").value);
         await api("secret", { roomId: room, number });
@@ -265,6 +315,7 @@ async function refreshRoom() {
       } catch (error) { showMessage(error.message); }
     };
     if ($("#submit-guess")) $("#submit-guess").onclick = async () => {
+      unlockGameAudio();
       try {
         const number = Number($("#guess-number").value);
         const result = await api("guess", { roomId: room, number });
