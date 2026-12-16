@@ -1,6 +1,6 @@
 import { auth, ensureFirebaseUser } from "../firebase.js";
 const PLAYER_KEY = "mistrader-number-battle-player-v1";
-const API_BASE = "https://patient-lab-ed04mistradergamev2.miskat5807.workers.dev";
+const API_BASE = "https://round-haze-ca07mistrader-auth-game.miskat5807.workers.dev";
 
 async function authHeaders() {
   const user = await ensureFirebaseUser();
@@ -65,14 +65,17 @@ export async function api(action, data = {}, method = "POST") {
     const result = await request("/api/rooms", "POST", { name: data.name, rounds: data.rounds || 2 });
     const code = result.code || result.roomCode || result.roomId || result.room?.code || result.room?.roomCode || result.room?.id;
     if (!code) throw new Error("Room create response did not include a room code. Check the Worker API response.");
-    if (!result.playerId) throw new Error("Room created, but player session ID is missing from the Worker response.");
-    savePlayerId(code, result.playerId);
+    const playerId = result.playerId || result.uid || result.userId || result.player?.id || result.user?.uid;
+    if (!playerId) throw new Error("Room created, but player session ID is missing from the Worker response.");
+    savePlayerId(code, playerId);
     return { roomId: code };
   }
   if (action === "join") {
     const code = String(data.roomId || "").toUpperCase();
     const result = await request(`/api/rooms/${encodeURIComponent(code)}/join`, "POST", { name: data.name });
-    savePlayerId(code, result.playerId);
+    const playerId = result.playerId || result.uid || result.userId || result.player?.id || result.user?.uid;
+    if (!playerId) throw new Error("Joined room, but player session ID is missing from the Worker response.");
+    savePlayerId(code, playerId);
     return { roomId: code };
   }
   if (action === "match") throw new Error("Random matchmaking is not available on the connected legacy server yet. Use a room code.");
