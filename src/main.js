@@ -41,7 +41,7 @@ function shell(content) {
   $("#app").innerHTML = `
     <div class="page">
       <header class="topbar">
-        <div class="brand-mark">M</div>
+        <div class="brand-mark">${selectedAvatar ? `<img class="brand-photo" src="${safe(selectedAvatar)}" alt="Profile photo">` : "M"}</div>
         <div class="brand-copy"><strong>MISTRADER</strong><span>NUMBER BATTLE</span></div>
         <div class="online"><i></i> ONLINE</div>
       </header>
