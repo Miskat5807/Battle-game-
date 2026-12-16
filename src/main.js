@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { auth, signInWithGoogle, watchAuth, logOut } from "../firebase.js";
+import { signInWithGoogle, watchAuth, logOut } from "../firebase.js";
 import "./style.css";
 
 const $ = (selector) => document.querySelector(selector);
@@ -126,7 +126,7 @@ function home() {
 }
 function profileScreen() {
  stopPolling();
- shell('<main class="subpage"><div class="subpage-head"><button id="profile-back" class="small-btn">← Back</button><span class="section-kicker">PLAYER IDENTITY</span></div><section class="panel profile-panel"><div class="profile-cover"><div class="profile-avatar-wrap" id="profile-cover-avatar"></div><div><span class="section-kicker">MISTRADER PLAYER</span><h1 class="profile-title" id="profile-cover-name"></h1><p>Make your player identity yours.</p></div></div><label for="profile-name">PLAYER NAME</label><input id="profile-name" maxlength="18" placeholder="Enter your player name"><label for="profile-photo">PROFILE PICTURE</label><div class="avatar-picker"><img id="profile-preview" alt="Photo preview" src=""><div><input id="profile-photo" type="file" accept="image/*"><small>Stored on this device and shared with your opponent during a match.</small></div><button id="profile-remove-photo" type="button" class="small-btn">Remove</button></div><button id="profile-save" class="primary profile-save">Save profile <b>→</b></button><div id="profile-message" class="message"></div></section></main>');
+ shell('<main class="subpage"><div class="subpage-head"><button id="profile-back" class="small-btn">← Back</button><span class="section-kicker">PLAYER IDENTITY</span></div><section class="panel profile-panel"><div class="profile-cover"><div class="profile-avatar-wrap" id="profile-cover-avatar"></div><div><span class="section-kicker">MISTRADER PLAYER</span><h1 class="profile-title" id="profile-cover-name"></h1><p>Make your player identity yours.</p></div></div><label for="profile-name">PLAYER NAME</label><input id="profile-name" maxlength="18" placeholder="Enter your player name"><label for="profile-photo">PROFILE PICTURE</label><div class="avatar-picker"><img id="profile-preview" alt="Photo preview" src=""><div><input id="profile-photo" type="file" accept="image/*"><small>Stored on this device and shared with your opponent during a match.</small></div><button id="profile-remove-photo" type="button" class="small-btn">Remove</button></div><button id="profile-save" class="primary profile-save">Save profile <b>→</b></button><button id="profile-logout" type="button" class="small-btn">Sign out</button><div id="profile-message" class="message"></div></section></main>');
  $("#profile-back").onclick = home;
  $("#profile-name").value = savedName;
  $("#profile-cover-name").textContent = savedName || "Your profile";
@@ -134,6 +134,7 @@ function profileScreen() {
  $("#profile-photo").onchange = async e => { const file=e.target.files && e.target.files[0]; if(!file)return; try { selectedAvatar=await compressAvatar(file); draw(); } catch { $("#profile-message").textContent="Could not load this image. Try another."; } };
  $("#profile-remove-photo").onclick = () => { selectedAvatar=""; draw(); $("#profile-photo").value=""; };
  $("#profile-save").onclick = () => { savedName=($("#profile-name").value || "Player").trim().slice(0,18) || "Player"; localStorage.setItem(NAME_KEY,savedName); if(selectedAvatar)localStorage.setItem(AVATAR_KEY,selectedAvatar);else localStorage.removeItem(AVATAR_KEY); $("#profile-cover-name").textContent=savedName; $("#profile-message").textContent="Profile saved on this device."; draw(); };
+ $("#profile-logout").onclick = async () => { try { await logOut(); } catch (error) { $("#profile-message").textContent = error.message; } };
 }
 function settingsScreen() {
  stopPolling();
