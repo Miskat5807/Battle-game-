@@ -218,7 +218,11 @@ async function refreshRoom() {
       `Match finished · ${data.winnerName || "Game over"}`;
     $("#status").textContent = status;
     let controls = "";
-    if (data.state === "choosing" && !data.meReady) {
+    if (data.state === "waiting" && data.players.length === 2 && data.isCreator) {
+      controls = `<div class="game-action"><small>READY TO PLAY</small><h2>Both players joined</h2><p>Start the match when both players are ready.</p><button id="start-match" class="primary">Start match →</button></div>`;
+    } else if (data.state === "waiting" && data.players.length === 2) {
+      controls = `<div class="waiting-note">Both players are here. Waiting for the room creator to start the match…</div>`;
+    } else if (data.state === "choosing" && !data.meReady) {
       controls = `<div class="game-action"><small>01 · SECRET NUMBER</small><h2>Lock your number</h2><p>Pick a number from 1 to 100. Your opponent cannot see it.</p><input id="secret-number" type="number" min="1" max="100" placeholder="1–100" inputmode="numeric"><button id="lock-secret" class="primary">Lock my number</button></div>`;
     } else if (data.state === "choosing" && data.meReady) {
       controls = `<div class="waiting-note">✓ Your secret is locked. Waiting for your opponent…</div>`;
@@ -261,9 +265,7 @@ watchAuth((user) => {
   if (user) {
     const invite = new URLSearchParams(location.search).get("room");
     if (invite) {
-      home();
-      const codeInput = $("#room-code");
-      if (codeInput) codeInput.value = invite;
+      enterRoom(invite.toUpperCase());
     } else {
       home();
     }
