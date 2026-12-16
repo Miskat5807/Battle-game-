@@ -4,6 +4,8 @@ import "./style.css";
 const $ = (selector) => document.querySelector(selector);
 let room = "";
 let pollTimer = null;
+const AVATAR_KEY = "mistrader-number-battle-avatar-v1";
+let selectedAvatar = localStorage.getItem(AVATAR_KEY) || "";
 
 function showMessage(message) {
   const el = $("#message");
@@ -17,6 +19,16 @@ function safe(value) {
   return String(value ?? "").replace(/[&<>"']/g, (c) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   }[c]));
+}
+async function compressAvatar(file) {
+  if (file.size > 10 * 1024 * 1024) throw new Error("Image too large");
+  const bitmap = await createImageBitmap(file);
+  const canvas = document.createElement("canvas"); canvas.width = 96; canvas.height = 96;
+  const ctx = canvas.getContext("2d");
+  const scale = Math.max(96 / bitmap.width, 96 / bitmap.height);
+  const w = bitmap.width * scale, h = bitmap.height * scale;
+  ctx.drawImage(bitmap, (96 - w) / 2, (96 - h) / 2, w, h); bitmap.close();
+  return canvas.toDataURL("image/jpeg", 0.62);
 }
 function playerName() {
   return ($("#player-name")?.value || "Player").trim().slice(0, 18) || "Player";
@@ -45,6 +57,8 @@ function home() {
       <section class="panel">
         <label for="player-name">YOUR PLAYER NAME</label>
         <input id="player-name" maxlength="18" placeholder="Enter your name" autocomplete="nickname" />
+        <label for="avatar-file">PROFILE PHOTO (OPTIONAL)</label>
+        <div class="avatar-picker"><img id="avatar-preview" alt="Profile preview" src="" /><div><input id="avatar-file" type="file" accept="image/*" /><small>Choose a photo. It is saved only when you select it.</small></div><button id="remove-avatar" type="button" class="small-btn">Remove</button></div>
         <button id="create" class="primary">＋ Create private room</button>
         <button id="random" class="secondary">⚡ Find random player</button>
         <div class="or"><span>OR JOIN WITH A CODE</span></div>
@@ -59,20 +73,29 @@ function home() {
       </div>
       <div id="message" class="message"></div>
     </main>`);
+  const preview = $("#avatar-preview");
+  if (preview) { preview.src = selectedAvatar || ""; preview.style.display = selectedAvatar ? "block" : "none"; }
+  $("#avatar-file").onchange = async (event) => {
+    const file = event.target.files?.[0]; if (!file) return;
+    if (!file.type.startsWith("image/")) { showMessage("Please choose an image."); return; }
+    try { selectedAvatar = await compressAvatar(file); localStorage.setItem(AVATAR_KEY, selectedAvatar); preview.src = selectedAvatar; preview.style.display = "block"; showMessage("Photo selected."); }
+    catch { showMessage("Could not read this photo. Try another image."); }
+  };
+  $("#remove-avatar").onclick = () => { selectedAvatar = ""; localStorage.removeItem(AVATAR_KEY); preview.src = ""; preview.style.display = "none"; $("#avatar-file").value = ""; };
   const run = async (fn) => {
     showMessage("Connecting…");
     try { await fn(); } catch (error) { showMessage(error.message); }
   };
   $("#create").onclick = () => run(async () => {
-    const result = await api("create", { name: playerName() });
+    const result = await api("create", { name: playerName(), avatar: selectedAvatar });
     await enterRoom(result.roomId);
   });
   $("#random").onclick = () => run(async () => {
-    const result = await api("match", { name: playerName() });
+    const result = await api("match", { name: playerName(), avatar: selectedAvatar });
     await enterRoom(result.roomId);
   });
   $("#join").onclick = () => run(async () => {
-    const result = await api("join", { roomId: $("#room-code").value.trim(), name: playerName() });
+    const result = await api("join", { roomId: $("#room-code").value.trim(), name: playerName(), avatar: selectedAvatar });
     await enterRoom(result.roomId);
   });
   const invite = new URLSearchParams(location.search).get("room");
@@ -114,8 +137,8 @@ async function refreshRoom() {
     const data = await api("room", { roomId: room }, "GET");
     const players = data.players || [];
     $("#players").innerHTML = players.map((p, i) => `
-      <div class="player-card"><span>PLAYER ${i + 1}</span><strong>${safe(p.name)}</strong><small>${p.ready ? "SECRET LOCKED" : "WAITING"}</small></div>
-    `).join("") + (players.length < 2 ? `<div class="player-card waiting"><span>PLAYER 2</span><strong>Waiting…</strong><small>NOT CONNECTED</small></div>` : "");
+      <div class="player-card"><div class="player-identity">${p.avatar ? `<img class="player-avatar" src="${safe(p.avatar)}" alt="">` : `<div class="player-avatar initials">${safe((p.name || "P").slice(0,1).toUpperCase())}</div>`}<div><span>PLAYER ${i + 1}</span><strong>${safe(p.name)}</strong></div></div><small>${p.ready ? "SECRET LOCKED" : "WAITING"}</small></div>
+    `).join("") + (players.length < 2 ? `<div class="player-card waiting"><div class="player-identity"><div class="player-avatar initials">?</div><div><span>PLAYER 2</span><strong>Waiting…</strong></div></div><small>NOT CONNECTED</small></div>` : "");
     const status = data.state === "waiting" ? "Waiting for player 2 to join…" :
       data.state === "choosing" ? "Both players must lock a secret number." :
       data.state === "playing" ? (data.myTurn ? "Your turn. Make a guess!" : "Opponent's turn. Stay sharp…") :
