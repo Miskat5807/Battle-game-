@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, onAuthStateChanged, signOut } from "firebase/auth";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signInAnonymously, sendPasswordResetEmail, onAuthStateChanged, signOut } from "firebase/auth";
 import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 
 const firebaseConfig = {
@@ -15,7 +15,7 @@ const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const storage = getStorage(app);
 
-export async function signInWithEmail(email, password) {
+export async function signInAsGuest() {\n  const result = await signInAnonymously(auth);\n  return result.user;\n}\n\nexport async function signInWithEmail(email, password) {
   const result = await signInWithEmailAndPassword(auth, email.trim(), password);
   return result.user;
 }
@@ -39,7 +39,7 @@ export async function logOut() {
 }
 
 export async function ensureFirebaseUser() {
-  if (!auth.currentUser) throw new Error("Please sign in with your email and password first.");
+  if (!auth.currentUser) throw new Error("Please log in or continue as a guest first.");
   return auth.currentUser;
 }
 
