@@ -9,6 +9,7 @@ let pollTimer = null;
 let countdownTimer = null;
 let audioContext = null;
 let lastBeepSecond = null;
+let activeDeadline = null;
 const AVATAR_KEY = "mistrader-number-battle-avatar-v1";
 let selectedAvatar = localStorage.getItem(AVATAR_KEY) || "";
 const NAME_KEY = "mistrader-number-battle-name";
@@ -41,15 +42,17 @@ function playTimerBeep(secondsLeft) {
     const oscillator = audioContext.createOscillator();
     const gain = audioContext.createGain();
     oscillator.type = "sine";
-    oscillator.frequency.value = secondsLeft <= 2 ? 1050 : 780;
-    gain.gain.setValueAtTime(secondsLeft <= 2 ? 0.13 : 0.075, audioContext.currentTime);
+    oscillator.frequency.value = secondsLeft <= 2 ? 1250 : secondsLeft <= 5 ? 980 : 780;
+    gain.gain.setValueAtTime(secondsLeft <= 2 ? 0.2 : 0.13, audioContext.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.11);
     oscillator.connect(gain); gain.connect(audioContext.destination);
     oscillator.start(); oscillator.stop(audioContext.currentTime + 0.12);
   } catch {}
 }
 function startTurnCountdown(deadline) {
+  if (activeDeadline === Number(deadline) && countdownTimer) return;
   if (countdownTimer) clearInterval(countdownTimer);
+  activeDeadline = Number(deadline);
   lastBeepSecond = null;
   const tick = () => {
     const el = $("#turn-timer");
@@ -57,7 +60,7 @@ function startTurnCountdown(deadline) {
     const seconds = Math.max(0, Math.ceil((Number(deadline) - Date.now()) / 1000));
     el.textContent = "00:" + String(seconds).padStart(2, "0");
     el.classList.toggle("urgent", seconds <= 5);
-    if (seconds > 0 && seconds <= 5 && lastBeepSecond !== seconds) {
+    if (settings.timerSound !== false && seconds > 0 && seconds <= 5 && lastBeepSecond !== seconds) {
       lastBeepSecond = seconds;
       playTimerBeep(seconds);
     }
@@ -231,8 +234,8 @@ function profileScreen() {
 }
 function settingsScreen() {
  stopPolling();
- shell('<main class="subpage"><div class="subpage-head"><button id="settings-back" class="small-btn">← Back</button><span class="section-kicker">PREFERENCES</span></div><section class="panel settings-panel"><div class="section-kicker">APP EXPERIENCE</div><h1 class="settings-title">Settings</h1><div class="setting-row"><div><b>Motion effects</b><small>Use subtle transitions and animations.</small></div><label class="switch"><input id="motion-toggle" type="checkbox"><span></span></label></div><div class="setting-row"><div><b>Profile photo</b><small id="photo-setting-note"></small></div><span class="setting-value">OPTIONAL</span></div><div class="setting-row"><div><b>Game rules</b><small>1 vs 1 · numbers 1–100 · Higher / Lower clues · turn-based play.</small></div><span class="setting-value">FIXED</span></div><button id="settings-done" class="primary profile-save">Done <b>→</b></button></section></main>');
- $("#settings-back").onclick = home; $("#settings-done").onclick = home; $("#motion-toggle").checked = settings.motion !== false; $("#photo-setting-note").textContent = selectedAvatar ? "A photo is saved on this device." : "No photo selected."; $("#motion-toggle").onchange = e => { settings.motion=e.target.checked; localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings)); document.documentElement.classList.toggle("reduce-motion",!settings.motion); };
+ shell('<main class="subpage"><div class="subpage-head"><button id="settings-back" class="small-btn">← Back</button><span class="section-kicker">PREFERENCES</span></div><section class="panel settings-panel"><div class="section-kicker">APP EXPERIENCE</div><h1 class="settings-title">Settings</h1><div class="setting-row"><div><b>Motion effects</b><small>Use subtle transitions and animations.</small></div><label class="switch"><input id="motion-toggle" type="checkbox"><span></span></label></div><div class="setting-row"><div><b>Timer sound</b><small>Tick sound in the last 5 seconds, louder near timeout.</small></div><label class="switch"><input id="timer-sound-toggle" type="checkbox"><span></span></label></div><div class="setting-row"><div><b>Profile photo</b><small id="photo-setting-note"></small></div><span class="setting-value">OPTIONAL</span></div><div class="setting-row"><div><b>Game rules</b><small>1 vs 1 · numbers 1–100 · Higher / Lower clues · turn-based play.</small></div><span class="setting-value">FIXED</span></div><button id="settings-done" class="primary profile-save">Done <b>→</b></button></section></main>');
+ $("#settings-back").onclick = home; $("#settings-done").onclick = home; $("#motion-toggle").checked = settings.motion !== false; $("#timer-sound-toggle").checked = settings.timerSound !== false; $("#timer-sound-toggle").onchange = e => { settings.timerSound=e.target.checked; localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings)); }; $("#photo-setting-note").textContent = selectedAvatar ? "A photo is saved on this device." : "No photo selected."; $("#motion-toggle").onchange = e => { settings.motion=e.target.checked; localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings)); document.documentElement.classList.toggle("reduce-motion",!settings.motion); };
 }
 async function enterRoom(id) {
   room = id;
@@ -295,12 +298,18 @@ async function refreshRoom() {
     } else if (data.state === "finished") {
       controls = `<div class="result"><div class="result-orbit"><div class="trophy">${data.youWon ? "🏆" : "✦"}</div></div><div class="section-kicker">BATTLE COMPLETE</div><h2>${data.youWon ? "VICTORY IS YOURS" : "MATCH FINISHED"}</h2><p><b>${safe(data.winnerName)}</b> found the secret number.</p><div class="result-stats"><div><strong>${(data.history || []).length}</strong><span>TOTAL GUESSES</span></div><div><strong>${data.players?.length || 2}</strong><span>PLAYERS</span></div></div><button id="back-home" class="primary">Return to home <b>→</b></button></div>`;
     }
+    const liveAttempts = data.game?.attempts || [];
+    const latestAttempt = liveAttempts[liveAttempts.length - 1];
+    const feedback = latestAttempt ? '<div class="guess-feedback"><strong>' + (latestAttempt.result === "HIGHER" ? "TOO LOW ↑" : latestAttempt.result === "LOWER" ? "TOO HIGH ↓" : latestAttempt.result === "CORRECT" ? "CORRECT! 🎯" : "") + '</strong><span>GUESS: ' + safe(latestAttempt.number) + '</span></div>' : "";
+    const secret = data.game?.secretNumber != null ? '<div class="secret-card"><span>YOUR SECRET NUMBER</span><strong>' + safe(data.game.secretNumber) + '</strong></div>' : "";
+    const guesses = '<section class="round-attempts"><h3>CURRENT ROUND GUESSES</h3><div class="attempt-list">' + (liveAttempts.map((a,i)=>'<span>' + (i+1) + '. ' + safe(a.number) + '</span>').join("") || "No guesses yet") + '</div></section>';
     if (data.state === "playing" && data.game?.deadline) {
-      controls = '<div class="turn-clock"><span>TIME LEFT</span><strong id="turn-timer">00:30</strong><small>Last 5 seconds: faster warning beeps</small></div>' + controls;
-    }
+      controls = '<div class="turn-clock"><span>TIME LEFT</span><strong id="turn-timer">00:30</strong><small>Last 5 seconds: faster warning beeps</small></div>' + secret + feedback + guesses + controls;
+    } else if (data.state === "choosing") { controls = secret + guesses + controls; }
+    else if (data.state === "round-complete") { controls = guesses + controls; }
     $("#play-area").innerHTML = controls;
     if (data.state === "playing" && data.game?.deadline) startTurnCountdown(data.game.deadline);
-    else if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; lastBeepSecond = null; }
+    else if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; lastBeepSecond = null; activeDeadline = null; }
     $("#history").innerHTML = (data.history || []).slice().reverse().map((item) =>
       `<div class="history-item"><span>${safe(item.playerName)} guessed <b>${item.number}</b></span><strong>${safe(item.hint)}</strong></div>`
     ).join("") || `<p class="empty">No guesses yet. The battle is about to begin.</p>`;
