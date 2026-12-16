@@ -63,8 +63,11 @@ function normalize(raw, code, playerId) {
 export async function api(action, data = {}, method = "POST") {
   if (action === "create") {
     const result = await request("/api/rooms", "POST", { name: data.name, rounds: data.rounds || 2 });
-    savePlayerId(result.code, result.playerId);
-    return { roomId: result.code };
+    const code = result.code || result.roomCode || result.roomId || result.room?.code || result.room?.roomCode || result.room?.id;
+    if (!code) throw new Error("Room create response did not include a room code. Check the Worker API response.");
+    if (!result.playerId) throw new Error("Room created, but player session ID is missing from the Worker response.");
+    savePlayerId(code, result.playerId);
+    return { roomId: code };
   }
   if (action === "join") {
     const code = String(data.roomId || "").toUpperCase();
