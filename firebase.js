@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import { getAuth, signInAnonymously } from "firebase/auth";
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "firebase/auth";
 import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 
 const firebaseConfig = {
@@ -15,8 +15,24 @@ const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const storage = getStorage(app);
 
+const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: "select_account" });
+
+export async function signInWithGoogle() {
+  const result = await signInWithPopup(auth, googleProvider);
+  return result.user;
+}
+
+export function watchAuth(callback) {
+  return onAuthStateChanged(auth, callback);
+}
+
+export async function logOut() {
+  await signOut(auth);
+}
+
 export async function ensureFirebaseUser() {
-  if (!auth.currentUser) await signInAnonymously(auth);
+  if (!auth.currentUser) throw new Error("Please sign in with Google first.");
   return auth.currentUser;
 }
 
