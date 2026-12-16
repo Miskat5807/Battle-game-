@@ -11,8 +11,11 @@ let audioContext = null;
 let lastBeepSecond = null;
 let activeDeadline = null;
 let lastRoomRenderKey = null;
-const AVATAR_KEY = "mistrader-number-battle-avatar-v1";
-let selectedAvatar = localStorage.getItem(AVATAR_KEY) || "";
+let currentUser = null;
+let selectedAvatar = "";
+function avatarStorageKey() {
+  return currentUser?.uid ? `mistrader-number-battle-avatar-${currentUser.uid}` : "";
+}
 const NAME_KEY = "mistrader-number-battle-name";
 const SETTINGS_KEY = "mistrader-number-battle-settings";
 let savedName = localStorage.getItem(NAME_KEY) || "";
@@ -214,7 +217,7 @@ function profileScreen() {
  const draw = () => { $("#profile-cover-avatar").innerHTML = selectedAvatar ? '<img class="profile-avatar" src="' + safe(selectedAvatar) + '" alt="Profile photo">' : '<div class="profile-avatar-fallback">' + safe((savedName || "P").slice(0,1).toUpperCase()) + '</div>'; $("#profile-preview").src = selectedAvatar || ""; $("#profile-preview").style.display = selectedAvatar ? "block" : "none"; }; draw();
  $("#profile-photo").onchange = async e => { const file=e.target.files && e.target.files[0]; if(!file)return; try { selectedAvatar=await compressAvatar(file); draw(); } catch { $("#profile-message").textContent="Could not load this image. Try another."; } };
  $("#profile-remove-photo").onclick = () => { selectedAvatar=""; draw(); $("#profile-photo").value=""; };
- $("#profile-save").onclick = () => { savedName=($("#profile-name").value || "Player").trim().slice(0,18) || "Player"; localStorage.setItem(NAME_KEY,savedName); if(selectedAvatar)localStorage.setItem(AVATAR_KEY,selectedAvatar);else localStorage.removeItem(AVATAR_KEY); $("#profile-cover-name").textContent=savedName; $("#profile-message").textContent="Profile saved on this device."; draw(); };
+ $("#profile-save").onclick = () => { savedName=($("#profile-name").value || "Player").trim().slice(0,18) || "Player"; localStorage.setItem(NAME_KEY,savedName); const avatarKey=avatarStorageKey(); if(avatarKey){if(selectedAvatar)localStorage.setItem(avatarKey,selectedAvatar);else localStorage.removeItem(avatarKey);} $("#profile-cover-name").textContent=savedName; $("#profile-message").textContent="Profile saved on this device."; draw(); };
  $("#profile-logout").onclick = async () => { try { await logOut(); } catch (error) { $("#profile-message").textContent = error.message; } };
  const loadMatchHistory = async () => {
    try {
@@ -387,6 +390,8 @@ async function refreshRoom() {
   }
 }
 watchAuth((user) => {
+  currentUser = user || null;
+  selectedAvatar = avatarStorageKey() ? (localStorage.getItem(avatarStorageKey()) || "") : "";
   if (user) {
     const invite = new URLSearchParams(location.search).get("room");
     if (invite) {
