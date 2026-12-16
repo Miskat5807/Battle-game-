@@ -180,14 +180,17 @@ async function refreshRoom() {
       controls = `<div class="game-action"><small>02 · YOUR TURN</small><h2>Make your move</h2><p>Enter your guess. The hint will tell you higher or lower.</p><input id="guess-number" type="number" min="1" max="100" placeholder="Your guess" inputmode="numeric"><button id="submit-guess" class="primary">Submit guess</button></div>`;
     } else if (data.state === "playing") {
       controls = `<div class="waiting-note">Opponent is thinking. Your turn will appear here.</div>`;
-    } else if (data.state === "round-complete") {\n      controls = `<div class="result"><div class="section-kicker">ROUND ${data.currentRound} COMPLETE</div><h2>ROUND FINISHED</h2><p>${data.currentRound} of ${data.totalRounds} total rounds completed.</p>${data.isCreator ? `<button id="next-round" class="primary">${data.currentRound >= data.totalRounds ? "Finish match" : "Next round"} →</button>` : `<div class="waiting-note">Waiting for the room creator to continue…</div>`}</div>`;\n    } else if (data.state === "finished") {
+    } else if (data.state === "round-complete") {
+      controls = `<div class="result"><div class="section-kicker">ROUND ${data.currentRound} COMPLETE</div><h2>ROUND FINISHED</h2><p>${data.currentRound} of ${data.totalRounds} total rounds completed.</p>${data.isCreator ? `<button id="next-round" class="primary">${data.currentRound >= data.totalRounds ? "Finish match" : "Next round"} →</button>` : `<div class="waiting-note">Waiting for the room creator to continue…</div>`}</div>`;\n    } else if (data.state === "finished") {
       controls = `<div class="result"><div class="result-orbit"><div class="trophy">${data.youWon ? "🏆" : "✦"}</div></div><div class="section-kicker">BATTLE COMPLETE</div><h2>${data.youWon ? "VICTORY IS YOURS" : "MATCH FINISHED"}</h2><p><b>${safe(data.winnerName)}</b> found the secret number.</p><div class="result-stats"><div><strong>${(data.history || []).length}</strong><span>TOTAL GUESSES</span></div><div><strong>${data.players?.length || 2}</strong><span>PLAYERS</span></div></div><button id="back-home" class="primary">Return to home <b>→</b></button></div>`;
     }
     $("#play-area").innerHTML = controls;
     $("#history").innerHTML = (data.history || []).slice().reverse().map((item) =>
       `<div class="history-item"><span>${safe(item.playerName)} guessed <b>${item.number}</b></span><strong>${safe(item.hint)}</strong></div>`
     ).join("") || `<p class="empty">No guesses yet. The battle is about to begin.</p>`;
-    if ($("#start-match")) $("#start-match").onclick = async () => { try { await api("start", { roomId: room }); await refreshRoom(); } catch (error) { showMessage(error.message); } };\n    if ($("#next-round")) $("#next-round").onclick = async () => { try { await api("next-round", { roomId: room }); await refreshRoom(); } catch (error) { showMessage(error.message); } };\n    if ($("#lock-secret")) $("#lock-secret").onclick = async () => {
+    if ($("#start-match")) $("#start-match").onclick = async () => { try { await api("start", { roomId: room }); await refreshRoom(); } catch (error) { showMessage(error.message); } };
+    if ($("#next-round")) $("#next-round").onclick = async () => { try { await api("next-round", { roomId: room }); await refreshRoom(); } catch (error) { showMessage(error.message); } };
+    if ($("#lock-secret")) $("#lock-secret").onclick = async () => {
       try {
         const number = Number($("#secret-number").value);
         await api("secret", { roomId: room, number });
