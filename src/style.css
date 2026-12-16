@@ -49,3 +49,6 @@
 .activity-toggle strong{font-size:10px;color:var(--cyan);white-space:nowrap}
 #history[hidden]{display:none}
 #submit-guess:disabled{opacity:.65;cursor:wait;filter:saturate(.65)}
+
+
+.profile-account{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;margin:-6px 0 16px;border:1px solid #35e0d044;border-radius:12px;background:#0a1725}.profile-account span{font-size:9px;letter-spacing:1.5px;color:#91a9c4;font-weight:900}.profile-account strong{font-size:12px;color:var(--cyan);overflow-wrap:anywhere;text-align:right}
