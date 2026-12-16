@@ -62,7 +62,7 @@ function normalize(raw, code, playerId) {
 }
 export async function api(action, data = {}, method = "POST") {
   if (action === "create") {
-    const result = await request("/api/rooms", "POST", { name: data.name, rounds: data.rounds || 2 });
+    const result = await request("/api/rooms", "POST", { name: data.name, rounds: data.rounds || 2, avatar: data.avatar || "" });
     const code = result.code || result.roomCode || result.roomId || result.room?.code || result.room?.roomCode || result.room?.id;
     if (!code) throw new Error("Room create response did not include a room code. Check the Worker API response.");
     const playerId = result.playerId || result.uid || result.userId || result.player?.id || result.user?.uid;
@@ -72,7 +72,7 @@ export async function api(action, data = {}, method = "POST") {
   }
   if (action === "join") {
     const code = String(data.roomId || "").toUpperCase();
-    const result = await request(`/api/rooms/${encodeURIComponent(code)}/join`, "POST", { name: data.name });
+    const result = await request(`/api/rooms/${encodeURIComponent(code)}/join`, "POST", { name: data.name, avatar: data.avatar || "" });
     const playerId = result.playerId || result.uid || result.userId || result.player?.id || result.user?.uid;
     if (!playerId) throw new Error("Joined room, but player session ID is missing from the Worker response.");
     savePlayerId(code, playerId);
