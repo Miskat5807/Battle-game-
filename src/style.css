@@ -12,3 +12,10 @@
 .section-kicker{display:block;font-size:9px;letter-spacing:1.8px;font-weight:900;color:#6f91a8;margin-bottom:6px}
 
 .brand-mark{overflow:hidden;flex:none}.brand-mark .brand-photo{width:100%;height:100%;display:block;object-fit:cover;border-radius:inherit}
+
+.round-picker{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:0 0 15px}
+.round-option{min-width:0;min-height:58px;padding:8px 3px;border:1px solid #35445d;border-radius:11px;background:#0a1422;color:#dce8f8;font-size:18px;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.round-option small{font-size:8px;letter-spacing:.3px;color:#8b9bb2;font-weight:600}
+.round-option.active{border-color:var(--cyan);background:linear-gradient(145deg,#35e0d027,#9875ff20);color:var(--cyan);box-shadow:0 0 0 2px #35e0d012}
+.brand-mark .brand-photo{object-fit:cover}
+@media(max-width:360px){.round-picker{gap:4px}.round-option{font-size:16px;min-height:54px}}
