@@ -248,7 +248,7 @@ async function enterRoom(id) {
         <div id="players" class="players"></div>
         <div id="status" class="status">Loading match…</div>
         <div id="play-area"></div>
-        <div class="activity"><h3>Match activity</h3><div id="history"></div></div>
+        <div class="activity"><h3>Match activity</h3><div id="history"></div></div><section class="chat-panel"><div class="chat-heading"><h3>Live chat</h3><small>ROOM MESSAGES</small></div><div id="chat-messages" class="chat-messages"><p class="empty">Loading chat…</p></div><form id="chat-form" class="chat-form"><input id="chat-input" type="text" maxlength="300" placeholder="Message your opponent…" autocomplete="off"><button id="send-chat" class="primary" type="submit">Send</button></form></section>
       </section>
       <div id="message" class="message"></div>
     </main>`);
@@ -270,7 +270,9 @@ async function enterRoom(id) {
 async function refreshRoom() {
   if (!room) return;
   try {
-    const data = await api("room", { roomId: room }, "GET");
+    const roomAtRequest = room;
+    const data = await api("room", { roomId: roomAtRequest }, "GET");
+    if (!room || room !== roomAtRequest || !$("#players") || !$("#status") || !$("#play-area") || !$("#history")) return;
     const players = data.players || [];
     $("#players").innerHTML = players.map((p, i) => `
       <div class="player-card"><div class="player-identity">${p.avatar ? `<img class="player-avatar" src="${safe(p.avatar)}" alt="">` : `<div class="player-avatar initials">${safe((p.name || "P").slice(0,1).toUpperCase())}</div>`}<div><span>PLAYER ${i + 1}</span><strong>${safe(p.name)}</strong></div></div><small>${p.ready ? "SECRET LOCKED" : "WAITING"}</small></div>
@@ -286,11 +288,11 @@ async function refreshRoom() {
     } else if (data.state === "waiting" && data.players.length === 2) {
       controls = `<div class="waiting-note">Both players are here. Waiting for the room creator to start the match…</div>`;
     } else if (data.state === "choosing" && !data.meReady) {
-      controls = `<div class="game-action"><small>01 · SECRET NUMBER</small><h2>Lock your number</h2><p>Pick a number from 1 to 100. Your opponent cannot see it.</p><input id="secret-number" type="number" min="1" max="100" placeholder="1–100" inputmode="numeric"><button id="lock-secret" class="primary">Lock my number</button></div>`;
+      controls = `<div class="game-action"><small>01 · SECRET NUMBER</small><h2>Lock your number</h2><p>Pick a number from 1 to 100. Your opponent cannot see it.</p><input id="secret-number" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" placeholder="1–100"><button id="lock-secret" class="primary">Lock my number</button></div>`;
     } else if (data.state === "choosing" && data.meReady) {
       controls = `<div class="waiting-note">✓ Your secret is locked. Waiting for your opponent…</div>`;
     } else if (data.state === "playing" && data.myTurn) {
-      controls = `<div class="game-action"><small>02 · YOUR TURN</small><h2>Make your move</h2><p>Enter your guess. The hint will tell you higher or lower.</p><input id="guess-number" type="number" min="1" max="100" placeholder="Your guess" inputmode="numeric"><button id="submit-guess" class="primary">Submit guess</button></div>`;
+      controls = `<div class="game-action"><small>02 · YOUR TURN</small><h2>Make your move</h2><p>Enter your guess. The hint will tell you higher or lower.</p><input id="guess-number" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" placeholder="Your guess"><button id="submit-guess" class="primary">Submit guess</button></div>`;
     } else if (data.state === "playing") {
       controls = `<div class="waiting-note">Opponent is thinking. Your turn will appear here.</div>`;
     } else if (data.state === "round-complete") {
@@ -310,15 +312,35 @@ async function refreshRoom() {
     $("#play-area").innerHTML = controls;
     if (data.state === "playing" && data.game?.deadline) startTurnCountdown(data.game.deadline);
     else if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; lastBeepSecond = null; activeDeadline = null; }
-    $("#history").innerHTML = (data.history || []).slice().reverse().map((item) =>
+    if ($("#history")) $("#history").innerHTML = (data.history || []).slice().reverse().map((item) =>
       `<div class="history-item"><span>${safe(item.playerName)} guessed <b>${item.number}</b></span><strong>${safe(item.hint)}</strong></div>`
     ).join("") || `<p class="empty">No guesses yet. The battle is about to begin.</p>`;
+    const chatMessages = $("#chat-messages");
+    if (chatMessages) {
+      const chat = data.chat || [];
+      chatMessages.innerHTML = chat.map(item => '<div class="chat-message"><b>' + safe(item.name || "Player") + '</b><span>' + safe(item.message || "") + '</span></div>').join("") || '<p class="empty">No messages yet. Say hello!</p>';
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+    const chatForm = $("#chat-form");
+    if (chatForm && !chatForm.dataset.bound) {
+      chatForm.dataset.bound = "1";
+      chatForm.onsubmit = async event => {
+        event.preventDefault();
+        const field = $("#chat-input");
+        const message = (field?.value || "").trim();
+        if (!message) return;
+        const send = $("#send-chat"); if (send) send.disabled = true;
+        try { await api("chat", { roomId: room, message }); if (field) field.value = ""; await refreshRoom(); }
+        catch (error) { showMessage(error.message); }
+        finally { if ($("#send-chat")) $("#send-chat").disabled = false; }
+      };
+    }
     if ($("#start-match")) $("#start-match").onclick = async () => { try { await api("start", { roomId: room }); await refreshRoom(); } catch (error) { showMessage(error.message); } };
     if ($("#next-round")) $("#next-round").onclick = async () => { try { await api("next-round", { roomId: room }); await refreshRoom(); } catch (error) { showMessage(error.message); } };
     if ($("#lock-secret")) $("#lock-secret").onclick = async () => {
       unlockGameAudio();
       try {
-        const number = Number($("#secret-number").value);
+        const rawNumber = ($("#secret-number")?.value || "").trim(); const number = Number(rawNumber); if (!/^[0-9]{1,3}$/.test(rawNumber) || number < 1 || number > 100) throw new Error("Enter a number from 1 to 100.");
         await api("secret", { roomId: room, number });
         await refreshRoom();
       } catch (error) { showMessage(error.message); }
@@ -326,7 +348,7 @@ async function refreshRoom() {
     if ($("#submit-guess")) $("#submit-guess").onclick = async () => {
       unlockGameAudio();
       try {
-        const number = Number($("#guess-number").value);
+        const rawNumber = ($("#guess-number")?.value || "").trim(); const number = Number(rawNumber); if (!/^[0-9]{1,3}$/.test(rawNumber) || number < 1 || number > 100) throw new Error("Enter a number from 1 to 100.");
         const result = await api("guess", { roomId: room, number });
         showMessage(result.hint);
         await refreshRoom();
