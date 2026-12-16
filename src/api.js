@@ -52,8 +52,8 @@ function normalize(raw, code, playerId) {
   );
   const winnerId = raw.finalResult?.winnerId || game.winnerId;
   return {
-    roomId: code, state, players: players.map(p => ({ name: p.name, ready: p.id === game.setterId ? !!game.secretLocked : true })),
-    history, myTurn, meReady, youWon: winnerId === playerId,
+    roomId: code, state, players: players.map(p => ({ id: p.id, name: p.name, avatar: p.avatar || "", ready: p.id === game.setterId ? !!game.secretLocked : true })),
+    history, chat: Array.isArray(raw.chat) ? raw.chat : [], myTurn, meReady, youWon: winnerId === playerId,
     winnerName: players.find(p => p.id === winnerId)?.name || "",
     isCreator: raw.creatorId === playerId, roundsPerPlayer: raw.roundsPerPlayer || raw.rounds,
     currentRound: raw.currentRound, totalRounds: raw.totalRounds,
@@ -90,7 +90,7 @@ export async function api(action, data = {}, method = "POST") {
     const result = await request(`/api/rooms/${encodeURIComponent(code)}`);
     return normalize(result.room, code, playerId);
   }
-  const routes = { start: "start", secret: "lock", guess: "guess", "next-round": "next-round" };
+  const routes = { start: "start", secret: "lock", guess: "guess", "next-round": "next-round", chat: "chat" };
   if (!routes[action]) throw new Error("Unknown game action.");
   const result = await request(`/api/rooms/${encodeURIComponent(code)}/${routes[action]}`, "POST", data);
   return result.room ? normalize(result.room, code, playerId) : result;
