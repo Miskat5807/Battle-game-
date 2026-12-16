@@ -66,7 +66,6 @@ function home() {
         <label for="avatar-file">PROFILE PHOTO (OPTIONAL)</label>
         <div class="avatar-picker"><img id="avatar-preview" alt="Profile preview" src="" /><div><input id="avatar-file" type="file" accept="image/*" /><small>Choose a photo. It is saved only when you select it.</small></div><button id="remove-avatar" type="button" class="small-btn">Remove</button></div>
         <button id="create" class="primary">＋ Create private room</button>
-        <button id="random" class="secondary">⚡ Find random player</button>
         <div class="or"><span>OR JOIN WITH A CODE</span></div>
         <label for="room-code">SIX-DIGIT ROOM CODE</label>
         <input id="room-code" inputmode="numeric" maxlength="6" placeholder="000000" />
@@ -99,10 +98,6 @@ function home() {
   };
   $("#create").onclick = () => run(async () => {
     const result = await api("create", { name: playerName(), rounds: selectedRounds, avatar: selectedAvatar });
-    await enterRoom(result.roomId);
-  });
-  $("#random").onclick = () => run(async () => {
-    const result = await api("match", { name: playerName(), avatar: selectedAvatar });
     await enterRoom(result.roomId);
   });
   $("#join").onclick = () => run(async () => {
