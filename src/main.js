@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { signInWithEmail, createEmailAccount, resetEmailPassword, watchAuth, logOut } from "../firebase.js";
+import { signInWithEmail, createEmailAccount, resetEmailPassword, signInAsGuest, watchAuth, logOut } from "../firebase.js";
 import "./style.css";
 
 const $ = (selector) => document.querySelector(selector);
@@ -115,7 +115,7 @@ function loginScreen() {
         <input id="auth-email" type="email" autocomplete="email" placeholder="you@example.com">
         <label for="auth-password">PASSWORD</label>
         <input id="auth-password" type="password" autocomplete="current-password" placeholder="Enter password">
-        <button id="auth-submit" class="primary">Login</button>
+        <button id="auth-submit" class="primary">Login</button>\n        <div class="auth-divider"><span>OR</span></div>\n        <button id="guest-submit" class="outline" type="button">Continue as Guest</button>
         <button id="auth-toggle" class="outline" type="button">Create new account</button>
         <button id="auth-reset" class="small-btn" type="button">Forgot password?</button>
         <div id="login-message" class="message"></div>
@@ -123,6 +123,21 @@ function loginScreen() {
     </main>`);
   const email = () => $("#auth-email").value.trim();
   const password = () => $("#auth-password").value;
+  $("#guest-submit").onclick = async () => {
+    const button = $("#guest-submit");
+    button.disabled = true;
+    button.textContent = "Starting guest session…";
+    $("#login-message").textContent = "";
+    try {
+      await signInAsGuest();
+    } catch (error) {
+      $("#login-message").textContent = error.code === "auth/operation-not-allowed"
+        ? "Guest mode is not enabled in Firebase yet. Please try again later."
+        : error.message || "Could not start guest mode.";
+      button.disabled = false;
+      button.textContent = "Continue as Guest";
+    }
+  };
   $("#auth-toggle").onclick = () => {
     mode = mode === "login" ? "signup" : "login";
     $("#auth-submit").textContent = mode === "login" ? "Login" : "Create account";
