@@ -1,13 +1,14 @@
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 const fail = (message, status = 400) => json({ error: message }, status);
 const cleanName = (value) => String(value || "Player").trim().slice(0, 18) || "Player";
+const cleanAvatar = (value) => { const s = String(value || ""); return /^data:image\/jpeg;base64,[A-Za-z0-9+/=]{1,18000}$/.test(s) ? s : ""; };
 const newCode = () => String(Math.floor(100000 + Math.random() * 900000));
 const validCode = (id) => /^\d{6}$/.test(String(id || ""));
 function getToken(request) { return request.headers.get("x-player-token") || ""; }
 async function getRoom(db, id) { return db.prepare("SELECT * FROM rooms WHERE id = ?").bind(id).first(); }
 function playerIndex(room, token) { if (room.player1_token === token) return 1; if (room.player2_token === token) return 2; return 0; }
 function roomView(room, index) {
-  const players = [{ name: room.player1_name, ready: room.secret1 !== null }, ...(room.player2_token ? [{ name: room.player2_name, ready: room.secret2 !== null }] : [])];
+  const players = [{ name: room.player1_name, avatar: room.player1_avatar || "", ready: room.secret1 !== null }, ...(room.player2_token ? [{ name: room.player2_name, avatar: room.player2_avatar || "", ready: room.secret2 !== null }] : [])];
   const history = JSON.parse(room.history || "[]");
   return { roomId: room.id, state: room.state, players, history, myTurn: room.turn_player === index, meReady: index === 1 ? room.secret1 !== null : room.secret2 !== null, youWon: room.winner_player === index, winnerName: room.winner_player === 1 ? room.player1_name : room.winner_player === 2 ? room.player2_name : "" };
 }
@@ -21,11 +22,11 @@ export async function onRequest({ request, env }) {
   if (request.method !== "GET") { try { data = await request.json(); } catch { return fail("Invalid JSON body."); } }
   try {
     if (action === "create" && request.method === "POST") {
-      const name = cleanName(data.name);
+      const name = cleanName(data.name); const avatar = cleanAvatar(data.avatar);
       for (let i = 0; i < 8; i++) {
         const id = newCode();
         try {
-          await env.DB.prepare("INSERT INTO rooms (id, player1_token, player1_name, state, history, created_at) VALUES (?, ?, ?, 'waiting', '[]', ?)").bind(id, token, name, Date.now()).run();
+          await env.DB.prepare("INSERT INTO rooms (id, player1_token, player1_name, player1_avatar, state, history, created_at) VALUES (?, ?, ?, ?, 'waiting', '[]', ?)").bind(id, token, name, avatar, Date.now()).run();
           return json({ roomId: id });
         } catch (e) { if (!String(e.message).includes("UNIQUE")) throw e; }
       }
@@ -34,7 +35,7 @@ export async function onRequest({ request, env }) {
     if (action === "join" && request.method === "POST") {
       const id = String(data.roomId || ""); if (!validCode(id)) return fail("Room code must have 6 digits.");
       const name = cleanName(data.name);
-      const result = await env.DB.prepare("UPDATE rooms SET player2_token = ?, player2_name = ?, state = 'choosing' WHERE id = ? AND state = 'waiting' AND player2_token IS NULL AND player1_token <> ?").bind(token, name, id, token).run();
+      const result = await env.DB.prepare("UPDATE rooms SET player2_token = ?, player2_name = ?, player2_avatar = ?, state = 'choosing' WHERE id = ? AND state = 'waiting' AND player2_token IS NULL AND player1_token <> ?").bind(token, name, avatar, id, token).run();
       if (!result.meta.changes) { const room = await getRoom(env.DB, id); if (!room) return fail("Room not found.", 404); if (room.player1_token === token || room.player2_token === token) return json({ roomId: id }); return fail("Room is full or already started.", 409); }
       return json({ roomId: id });
     }
@@ -42,12 +43,12 @@ export async function onRequest({ request, env }) {
       const name = cleanName(data.name);
       const waiting = await env.DB.prepare("SELECT id FROM rooms WHERE state = 'waiting' AND player2_token IS NULL AND player1_token <> ? ORDER BY created_at ASC LIMIT 10").bind(token).all();
       for (const candidate of waiting.results || []) {
-        const result = await env.DB.prepare("UPDATE rooms SET player2_token = ?, player2_name = ?, state = 'choosing' WHERE id = ? AND state = 'waiting' AND player2_token IS NULL").bind(token, name, candidate.id).run();
+        const result = await env.DB.prepare("UPDATE rooms SET player2_token = ?, player2_name = ?, player2_avatar = ?, state = 'choosing' WHERE id = ? AND state = 'waiting' AND player2_token IS NULL").bind(token, name, avatar, candidate.id).run();
         if (result.meta.changes) return json({ roomId: candidate.id });
       }
       for (let i = 0; i < 8; i++) {
         const id = newCode();
-        try { await env.DB.prepare("INSERT INTO rooms (id, player1_token, player1_name, state, history, created_at) VALUES (?, ?, ?, 'waiting', '[]', ?)").bind(id, token, name, Date.now()).run(); return json({ roomId: id }); }
+        try { await env.DB.prepare("INSERT INTO rooms (id, player1_token, player1_name, player1_avatar, state, history, created_at) VALUES (?, ?, ?, ?, 'waiting', '[]', ?)").bind(id, token, name, Date.now()).run(); return json({ roomId: id }); }
         catch (e) { if (!String(e.message).includes("UNIQUE")) throw e; }
       }
       return fail("Matchmaking is busy. Try again.", 503);
