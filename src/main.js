@@ -10,6 +10,7 @@ let countdownTimer = null;
 let audioContext = null;
 let lastBeepSecond = null;
 let activeDeadline = null;
+let lastRoomRenderKey = null;
 const AVATAR_KEY = "mistrader-number-battle-avatar-v1";
 let selectedAvatar = localStorage.getItem(AVATAR_KEY) || "";
 const NAME_KEY = "mistrader-number-battle-name";
@@ -239,6 +240,7 @@ function settingsScreen() {
 }
 async function enterRoom(id) {
   room = id;
+  lastRoomRenderKey = null;
   history.replaceState({}, "", `${location.pathname}?room=${id}`);
   shell(`
     <main class="game">
@@ -296,9 +298,9 @@ async function refreshRoom() {
     } else if (data.state === "playing") {
       controls = `<div class="waiting-note">Opponent is thinking. Your turn will appear here.</div>`;
     } else if (data.state === "round-complete") {
-      controls = `<div class="result"><div class="section-kicker">ROUND ${data.currentRound} COMPLETE</div><h2>ROUND FINISHED</h2><p>${data.currentRound} of ${data.totalRounds} total rounds completed.</p>${data.isCreator ? `<button id="next-round" class="primary">${data.currentRound >= data.totalRounds ? "Finish match" : "Next round"} →</button>` : `<div class="waiting-note">Waiting for the room creator to continue…</div>`}</div>`;
+      controls = `<div class="result round-result"><div class="section-kicker">ROUND ${data.currentRound} COMPLETE</div><h2>ROUND FINISHED</h2><p>${data.currentRound} of ${data.totalRounds} total rounds completed.</p><button id="view-summary" class="outline summary-toggle" type="button">View round summary <b>⌄</b></button><div id="round-summary" class="round-summary" hidden></div>${data.isCreator ? `<button id="next-round" class="primary">${data.currentRound >= data.totalRounds ? "Finish match" : "Next round"} →</button>` : `<div class="waiting-note">Waiting for the room creator to continue…</div>`}</div>`;
     } else if (data.state === "finished") {
-      controls = `<div class="result"><div class="result-orbit"><div class="trophy">${data.youWon ? "🏆" : "✦"}</div></div><div class="section-kicker">BATTLE COMPLETE</div><h2>${data.youWon ? "VICTORY IS YOURS" : "MATCH FINISHED"}</h2><p>${data.finalResult?.isDraw ? "The match ended in a draw." : `<b>${safe(data.winnerName)}</b> won with fewer valid guesses.`}</p><div class="result-stats"><div><strong>${data.finalResult?.totals?.find(x => x.playerId === data.players?.[0]?.id)?.attempts ?? 0}</strong><span>${safe(data.players?.[0]?.name || "PLAYER 1")} ATTEMPTS</span></div><div><strong>${data.finalResult?.totals?.find(x => x.playerId === data.players?.[1]?.id)?.attempts ?? 0}</strong><span>${safe(data.players?.[1]?.name || "PLAYER 2")} ATTEMPTS</span></div></div><button id="back-home" class="primary">Return to home <b>→</b></button></div>`;
+      controls = `<div class="result"><div class="result-orbit"><div class="trophy">${data.youWon ? "🏆" : "✦"}</div></div><div class="section-kicker">BATTLE COMPLETE</div><h2 class="winner-name">${data.finalResult?.isDraw ? "IT’S A DRAW" : safe(data.winnerName || (data.youWon ? "YOU WIN" : "MATCH FINISHED"))}</h2><p>${data.finalResult?.isDraw ? "The match ended in a draw." : `<b>${safe(data.winnerName)}</b> won with fewer valid guesses.`}</p><div class="result-stats"><div><strong>${data.finalResult?.totals?.find(x => x.playerId === data.players?.[0]?.id)?.attempts ?? 0}</strong><span>${safe(data.players?.[0]?.name || "PLAYER 1")} ATTEMPTS</span></div><div><strong>${data.finalResult?.totals?.find(x => x.playerId === data.players?.[1]?.id)?.attempts ?? 0}</strong><span>${safe(data.players?.[1]?.name || "PLAYER 2")} ATTEMPTS</span></div></div><button id="back-home" class="primary">Return to home <b>→</b></button></div>`;
     }
     const liveAttempts = data.game?.attempts || [];
     const latestAttempt = liveAttempts[liveAttempts.length - 1];
@@ -309,7 +311,27 @@ async function refreshRoom() {
       controls = '<div class="turn-clock"><span>TIME LEFT</span><strong id="turn-timer">00:30</strong><small>Last 5 seconds: faster warning beeps</small></div>' + secret + feedback + guesses + controls;
     } else if (data.state === "choosing") { controls = secret + guesses + controls; }
     else if (data.state === "round-complete") { controls = guesses + controls; }
-    $("#play-area").innerHTML = controls;
+    const playArea = $("#play-area");
+    if (playArea && playArea.dataset.rendered !== controls) {
+      playArea.innerHTML = controls;
+      playArea.dataset.rendered = controls;
+    }
+    if ($("#view-summary")) $("#view-summary").onclick = () => {
+      const panel = $("#round-summary");
+      if (!panel) return;
+      const opening = panel.hidden;
+      if (opening) {
+        const counts = (data.history || []).reduce((acc, item) => {
+          acc[item.playerName] = (acc[item.playerName] || 0) + 1;
+          return acc;
+        }, {});
+        panel.innerHTML = '<div class="summary-players">' + (data.players || []).map((p, i) =>
+          '<div class="summary-player"><small>PLAYER ' + (i + 1) + '</small><b>' + safe(p.name) + '</b><strong>' + (counts[p.name] || 0) + '</strong><span>VALID GUESSES</span></div>'
+        ).join("") + '</div><p>Fewer valid guesses across the full match wins.</p>';
+      }
+      panel.hidden = !opening;
+      $("#view-summary").innerHTML = opening ? 'Hide round summary <b>⌃</b>' : 'View round summary <b>⌄</b>';
+    };
     if (data.state === "playing" && data.game?.deadline) startTurnCountdown(data.game.deadline);
     else if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; lastBeepSecond = null; activeDeadline = null; }
     if ($("#history")) $("#history").innerHTML = (data.history || []).slice().reverse().map((item) =>
@@ -318,8 +340,13 @@ async function refreshRoom() {
     const chatMessages = $("#chat-messages");
     if (chatMessages) {
       const chat = data.chat || [];
-      chatMessages.innerHTML = chat.map(item => '<div class="chat-message"><b>' + safe(item.name || "Player") + '</b><span>' + safe(item.message || "") + '</span></div>').join("") || '<p class="empty">No messages yet. Say hello!</p>';
-      chatMessages.scrollTop = chatMessages.scrollHeight;
+      const chatHtml = chat.map(item => '<div class="chat-message"><b>' + safe(item.name || "Player") + '</b><span>' + safe(item.message || "") + '</span></div>').join("") || '<p class="empty">No messages yet. Say hello!</p>';
+      if (chatMessages.dataset.rendered !== chatHtml) {
+        const wasAtBottom = chatMessages.scrollHeight - chatMessages.scrollTop - chatMessages.clientHeight < 32;
+        chatMessages.innerHTML = chatHtml;
+        chatMessages.dataset.rendered = chatHtml;
+        if (wasAtBottom) chatMessages.scrollTop = chatMessages.scrollHeight;
+      }
     }
     const chatForm = $("#chat-form");
     if (chatForm && !chatForm.dataset.bound) {
