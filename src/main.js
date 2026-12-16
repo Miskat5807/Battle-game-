@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { signInWithGoogle, watchAuth, logOut } from "../firebase.js";
+import { signInWithEmail, createEmailAccount, resetEmailPassword, watchAuth, logOut } from "../firebase.js";
 import "./style.css";
 
 const $ = (selector) => document.querySelector(selector);
@@ -53,28 +53,61 @@ function shell(content) {
 }
 function loginScreen() {
   stopPolling();
+  let mode = "login";
   shell(`
     <main class="hero">
       <div class="hero-badge"><i></i> SECURE PLAYER ACCESS</div>
       <h1>WELCOME TO<br><em>NUMBER BATTLE.</em></h1>
-      <p class="intro">Sign in with Google to save your player identity and play private matches with friends.</p>
+      <p class="intro">Login with your email and password to play private matches with friends.</p>
       <section class="panel">
-        <button id="google-login" class="primary">Continue with Google</button>
+        <label for="auth-email">EMAIL ADDRESS</label>
+        <input id="auth-email" type="email" autocomplete="email" placeholder="you@example.com">
+        <label for="auth-password">PASSWORD</label>
+        <input id="auth-password" type="password" autocomplete="current-password" placeholder="Enter password">
+        <button id="auth-submit" class="primary">Login</button>
+        <button id="auth-toggle" class="outline" type="button">Create new account</button>
+        <button id="auth-reset" class="small-btn" type="button">Forgot password?</button>
         <div id="login-message" class="message"></div>
       </section>
     </main>`);
-  $("#google-login").onclick = async () => {
-    const button = $("#google-login");
-    button.disabled = true;
-    button.textContent = "Connecting to Google…";
+  const email = () => $("#auth-email").value.trim();
+  const password = () => $("#auth-password").value;
+  $("#auth-toggle").onclick = () => {
+    mode = mode === "login" ? "signup" : "login";
+    $("#auth-submit").textContent = mode === "login" ? "Login" : "Create account";
+    $("#auth-toggle").textContent = mode === "login" ? "Create new account" : "I already have an account";
+    $("#auth-password").autocomplete = mode === "login" ? "current-password" : "new-password";
     $("#login-message").textContent = "";
-    try { await signInWithGoogle(); }
-    catch (error) {
-      $("#login-message").textContent = error.code === "auth/unauthorized-domain"
-        ? "This website domain is not authorized in Firebase Authentication."
-        : error.message || "Google sign-in failed. Please try again.";
+  };
+  $("#auth-submit").onclick = async () => {
+    const button = $("#auth-submit");
+    button.disabled = true;
+    $("#login-message").textContent = "";
+    try {
+      if (!email() || !password()) throw new Error("Enter your email and password.");
+      if (mode === "login") await signInWithEmail(email(), password());
+      else {
+        if (password().length < 6) throw new Error("Password must be at least 6 characters.");
+        await createEmailAccount(email(), password());
+      }
+    } catch (error) {
+      const messages = {
+        "auth/invalid-credential": "Email or password is incorrect.",
+        "auth/email-already-in-use": "This email already has an account. Please login.",
+        "auth/weak-password": "Password must be at least 6 characters.",
+        "auth/invalid-email": "Enter a valid email address."
+      };
+      $("#login-message").textContent = messages[error.code] || error.message || "Authentication failed.";
+    } finally {
       button.disabled = false;
-      button.textContent = "Continue with Google";
+    }
+  };
+  $("#auth-reset").onclick = async () => {
+    try {
+      await resetEmailPassword(email());
+      $("#login-message").textContent = "Password reset link sent. Check your email.";
+    } catch (error) {
+      $("#login-message").textContent = error.code === "auth/user-not-found" ? "No account found with this email." : error.message;
     }
   };
 }
