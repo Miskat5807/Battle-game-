@@ -3,6 +3,7 @@ import "./style.css";
 
 const $ = (selector) => document.querySelector(selector);
 let room = "";
+let selectedRounds = 2;
 let pollTimer = null;
 const AVATAR_KEY = "mistrader-number-battle-avatar-v1";
 let selectedAvatar = localStorage.getItem(AVATAR_KEY) || "";
@@ -61,6 +62,7 @@ function home() {
       <section class="panel">
         <label for="player-name">YOUR PLAYER NAME</label>
         <input id="player-name" maxlength="18" placeholder="Enter your name" autocomplete="nickname" value="${safe(savedName)}" />
+        <label>ROUNDS PER PLAYER</label><div class="round-picker" id="round-picker">${[2,4,6,8,10].map(n => `<button type="button" class="round-option ${n===selectedRounds?"active":""}" data-round="${n}">${n}<small>Rounds</small></button>`).join("")}</div>
         <label for="avatar-file">PROFILE PHOTO (OPTIONAL)</label>
         <div class="avatar-picker"><img id="avatar-preview" alt="Profile preview" src="" /><div><input id="avatar-file" type="file" accept="image/*" /><small>Choose a photo. It is saved only when you select it.</small></div><button id="remove-avatar" type="button" class="small-btn">Remove</button></div>
         <button id="create" class="primary">＋ Create private room</button>
@@ -80,6 +82,7 @@ function home() {
     </main>`);
   const preview = $("#avatar-preview");
   $("#player-name").onchange = () => { savedName = playerName(); localStorage.setItem(NAME_KEY, savedName); };
+  $("#round-picker").querySelectorAll("[data-round]").forEach(button => button.onclick = () => { selectedRounds = Number(button.dataset.round); $("#round-picker").querySelectorAll("[data-round]").forEach(b => b.classList.toggle("active", b === button)); });
   $("#open-profile").onclick = profileScreen;
   $("#open-settings").onclick = settingsScreen;
   if (preview) { preview.src = selectedAvatar || ""; preview.style.display = selectedAvatar ? "block" : "none"; }
@@ -95,7 +98,7 @@ function home() {
     try { await fn(); } catch (error) { showMessage(error.message); }
   };
   $("#create").onclick = () => run(async () => {
-    const result = await api("create", { name: playerName(), avatar: selectedAvatar });
+    const result = await api("create", { name: playerName(), rounds: selectedRounds, avatar: selectedAvatar });
     await enterRoom(result.roomId);
   });
   $("#random").onclick = () => run(async () => {
@@ -163,7 +166,7 @@ async function refreshRoom() {
     $("#players").innerHTML = players.map((p, i) => `
       <div class="player-card"><div class="player-identity">${p.avatar ? `<img class="player-avatar" src="${safe(p.avatar)}" alt="">` : `<div class="player-avatar initials">${safe((p.name || "P").slice(0,1).toUpperCase())}</div>`}<div><span>PLAYER ${i + 1}</span><strong>${safe(p.name)}</strong></div></div><small>${p.ready ? "SECRET LOCKED" : "WAITING"}</small></div>
     `).join("") + (players.length < 2 ? `<div class="player-card waiting"><div class="player-identity"><div class="player-avatar initials">?</div><div><span>PLAYER 2</span><strong>Waiting…</strong></div></div><small>NOT CONNECTED</small></div>` : "");
-    const status = data.state === "waiting" ? "Waiting for player 2 to join…" :
+    const status = data.state === "waiting" ? (data.players.length === 2 ? "Both players are here. The room creator can start." : "Waiting for player 2 to join…") :
       data.state === "choosing" ? "Both players must lock a secret number." :
       data.state === "playing" ? (data.myTurn ? "Your turn. Make a guess!" : "Opponent's turn. Stay sharp…") :
       `Match finished · ${data.winnerName || "Game over"}`;
@@ -177,14 +180,14 @@ async function refreshRoom() {
       controls = `<div class="game-action"><small>02 · YOUR TURN</small><h2>Make your move</h2><p>Enter your guess. The hint will tell you higher or lower.</p><input id="guess-number" type="number" min="1" max="100" placeholder="Your guess" inputmode="numeric"><button id="submit-guess" class="primary">Submit guess</button></div>`;
     } else if (data.state === "playing") {
       controls = `<div class="waiting-note">Opponent is thinking. Your turn will appear here.</div>`;
-    } else if (data.state === "finished") {
+    } else if (data.state === "round-complete") {\n      controls = `<div class="result"><div class="section-kicker">ROUND ${data.currentRound} COMPLETE</div><h2>ROUND FINISHED</h2><p>${data.currentRound} of ${data.totalRounds} total rounds completed.</p>${data.isCreator ? `<button id="next-round" class="primary">${data.currentRound >= data.totalRounds ? "Finish match" : "Next round"} →</button>` : `<div class="waiting-note">Waiting for the room creator to continue…</div>`}</div>`;\n    } else if (data.state === "finished") {
       controls = `<div class="result"><div class="result-orbit"><div class="trophy">${data.youWon ? "🏆" : "✦"}</div></div><div class="section-kicker">BATTLE COMPLETE</div><h2>${data.youWon ? "VICTORY IS YOURS" : "MATCH FINISHED"}</h2><p><b>${safe(data.winnerName)}</b> found the secret number.</p><div class="result-stats"><div><strong>${(data.history || []).length}</strong><span>TOTAL GUESSES</span></div><div><strong>${data.players?.length || 2}</strong><span>PLAYERS</span></div></div><button id="back-home" class="primary">Return to home <b>→</b></button></div>`;
     }
     $("#play-area").innerHTML = controls;
     $("#history").innerHTML = (data.history || []).slice().reverse().map((item) =>
       `<div class="history-item"><span>${safe(item.playerName)} guessed <b>${item.number}</b></span><strong>${safe(item.hint)}</strong></div>`
     ).join("") || `<p class="empty">No guesses yet. The battle is about to begin.</p>`;
-    if ($("#lock-secret")) $("#lock-secret").onclick = async () => {
+    if ($("#start-match")) $("#start-match").onclick = async () => { try { await api("start", { roomId: room }); await refreshRoom(); } catch (error) { showMessage(error.message); } };\n    if ($("#next-round")) $("#next-round").onclick = async () => { try { await api("next-round", { roomId: room }); await refreshRoom(); } catch (error) { showMessage(error.message); } };\n    if ($("#lock-secret")) $("#lock-secret").onclick = async () => {
       try {
         const number = Number($("#secret-number").value);
         await api("secret", { roomId: room, number });
