@@ -15,7 +15,12 @@ const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const storage = getStorage(app);
 
-export async function signInAsGuest() {\n  const result = await signInAnonymously(auth);\n  return result.user;\n}\n\nexport async function signInWithEmail(email, password) {
+export async function signInAsGuest() {
+  const result = await signInAnonymously(auth);
+  return result.user;
+}
+
+export async function signInWithEmail(email, password) {
   const result = await signInWithEmailAndPassword(auth, email.trim(), password);
   return result.user;
 }
