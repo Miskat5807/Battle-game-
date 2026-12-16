@@ -63,8 +63,6 @@ function home() {
         <label for="player-name">YOUR PLAYER NAME</label>
         <input id="player-name" maxlength="18" placeholder="Enter your name" autocomplete="nickname" value="${safe(savedName)}" />
         <label>ROUNDS PER PLAYER</label><div class="round-picker" id="round-picker">${[2,4,6,8,10].map(n => `<button type="button" class="round-option ${n===selectedRounds?"active":""}" data-round="${n}">${n}<small>Rounds</small></button>`).join("")}</div>
-        <label for="avatar-file">PROFILE PHOTO (OPTIONAL)</label>
-        <div class="avatar-picker"><img id="avatar-preview" alt="Profile preview" src="" /><div><input id="avatar-file" type="file" accept="image/*" /><small>Choose a photo. It is saved only when you select it.</small></div><button id="remove-avatar" type="button" class="small-btn">Remove</button></div>
         <button id="create" class="primary">＋ Create private room</button>
         <div class="or"><span>OR JOIN WITH A CODE</span></div>
         <label for="room-code">SIX-DIGIT ROOM CODE</label>
@@ -79,19 +77,10 @@ function home() {
       </div>
       <div id="message" class="message"></div>
     </main>`);
-  const preview = $("#avatar-preview");
   $("#player-name").onchange = () => { savedName = playerName(); localStorage.setItem(NAME_KEY, savedName); };
   $("#round-picker").querySelectorAll("[data-round]").forEach(button => button.onclick = () => { selectedRounds = Number(button.dataset.round); $("#round-picker").querySelectorAll("[data-round]").forEach(b => b.classList.toggle("active", b === button)); });
   $("#open-profile").onclick = profileScreen;
   $("#open-settings").onclick = settingsScreen;
-  if (preview) { preview.src = selectedAvatar || ""; preview.style.display = selectedAvatar ? "block" : "none"; }
-  $("#avatar-file").onchange = async (event) => {
-    const file = event.target.files?.[0]; if (!file) return;
-    if (!file.type.startsWith("image/")) { showMessage("Please choose an image."); return; }
-    try { selectedAvatar = await compressAvatar(file); localStorage.setItem(AVATAR_KEY, selectedAvatar); preview.src = selectedAvatar; preview.style.display = "block"; showMessage("Photo selected."); }
-    catch { showMessage("Could not read this photo. Try another image."); }
-  };
-  $("#remove-avatar").onclick = () => { selectedAvatar = ""; localStorage.removeItem(AVATAR_KEY); preview.src = ""; preview.style.display = "none"; $("#avatar-file").value = ""; };
   const run = async (fn) => {
     showMessage("Connecting…");
     try { await fn(); } catch (error) { showMessage(error.message); }
@@ -176,7 +165,8 @@ async function refreshRoom() {
     } else if (data.state === "playing") {
       controls = `<div class="waiting-note">Opponent is thinking. Your turn will appear here.</div>`;
     } else if (data.state === "round-complete") {
-      controls = `<div class="result"><div class="section-kicker">ROUND ${data.currentRound} COMPLETE</div><h2>ROUND FINISHED</h2><p>${data.currentRound} of ${data.totalRounds} total rounds completed.</p>${data.isCreator ? `<button id="next-round" class="primary">${data.currentRound >= data.totalRounds ? "Finish match" : "Next round"} →</button>` : `<div class="waiting-note">Waiting for the room creator to continue…</div>`}</div>`;\n    } else if (data.state === "finished") {
+      controls = `<div class="result"><div class="section-kicker">ROUND ${data.currentRound} COMPLETE</div><h2>ROUND FINISHED</h2><p>${data.currentRound} of ${data.totalRounds} total rounds completed.</p>${data.isCreator ? `<button id="next-round" class="primary">${data.currentRound >= data.totalRounds ? "Finish match" : "Next round"} →</button>` : `<div class="waiting-note">Waiting for the room creator to continue…</div>`}</div>`;
+    } else if (data.state === "finished") {
       controls = `<div class="result"><div class="result-orbit"><div class="trophy">${data.youWon ? "🏆" : "✦"}</div></div><div class="section-kicker">BATTLE COMPLETE</div><h2>${data.youWon ? "VICTORY IS YOURS" : "MATCH FINISHED"}</h2><p><b>${safe(data.winnerName)}</b> found the secret number.</p><div class="result-stats"><div><strong>${(data.history || []).length}</strong><span>TOTAL GUESSES</span></div><div><strong>${data.players?.length || 2}</strong><span>PLAYERS</span></div></div><button id="back-home" class="primary">Return to home <b>→</b></button></div>`;
     }
     $("#play-area").innerHTML = controls;
