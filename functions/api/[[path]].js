@@ -48,7 +48,7 @@ export async function onRequest({ request, env }) {
       }
       for (let i = 0; i < 8; i++) {
         const id = newCode();
-        try { await env.DB.prepare("INSERT INTO rooms (id, player1_token, player1_name, player1_avatar, state, history, created_at) VALUES (?, ?, ?, ?, 'waiting', '[]', ?)").bind(id, token, name, Date.now()).run(); return json({ roomId: id }); }
+        try { await env.DB.prepare("INSERT INTO rooms (id, player1_token, player1_name, player1_avatar, state, history, created_at) VALUES (?, ?, ?, ?, 'waiting', '[]', ?)").bind(id, token, name, avatar, Date.now()).run(); return json({ roomId: id }); }
         catch (e) { if (!String(e.message).includes("UNIQUE")) throw e; }
       }
       return fail("Matchmaking is busy. Try again.", 503);
