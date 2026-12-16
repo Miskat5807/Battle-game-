@@ -10,3 +10,5 @@
 @media(max-width:420px){.quick-nav{gap:7px}.nav-tile{padding:10px 8px;min-height:96px}.nav-tile b{font-size:10px}.nav-tile small{font-size:8px}.profile-panel,.settings-panel{padding:16px}.profile-cover{padding:13px;gap:11px}.profile-avatar-wrap,.profile-avatar,.profile-avatar-fallback{width:64px;height:64px}.profile-title{font-size:24px}}
 
 .section-kicker{display:block;font-size:9px;letter-spacing:1.8px;font-weight:900;color:#6f91a8;margin-bottom:6px}
+
+.brand-mark{overflow:hidden;flex:none}.brand-mark .brand-photo{width:100%;height:100%;display:block;object-fit:cover;border-radius:inherit}
