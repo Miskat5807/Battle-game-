@@ -1,4 +1,5 @@
 const PLAYER_KEY = "mistrader-number-battle-player-v1";
+const API_BASE = "https://patient-lab-ed04mistradergamev2.miskat5807.workers.dev";
 
 function playerToken() {
   let token = localStorage.getItem(PLAYER_KEY);
@@ -10,7 +11,7 @@ function playerToken() {
 }
 
 export async function api(action, data = {}, method = "POST") {
-  const url = new URL(`/api/${action}`, location.origin);
+  const url = new URL(`/api/${action}`, API_BASE);
   const options = {
     method,
     headers: {
