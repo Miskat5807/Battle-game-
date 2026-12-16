@@ -253,7 +253,7 @@ async function enterRoom(id) {
         <div id="players" class="players"></div>
         <div id="status" class="status">Loading match…</div>
         <div id="play-area"></div>
-        <div class="activity"><h3>Match activity</h3><div id="history"></div></div><section class="chat-panel"><div class="chat-heading"><h3>Live chat</h3><small>ROOM MESSAGES</small></div><div id="chat-messages" class="chat-messages"><p class="empty">Loading chat…</p></div><form id="chat-form" class="chat-form"><input id="chat-input" type="text" maxlength="300" placeholder="Message your opponent…" autocomplete="off"><button id="send-chat" class="primary" type="submit">Send</button></form></section>
+        <section class="activity"><button id="activity-toggle" class="activity-toggle" type="button" aria-expanded="false"><span><b>Match activity</b><small>Full guess history</small></span><strong>Show history ↓</strong></button><div id="history" hidden></div></section><section class="chat-panel"><div class="chat-heading"><h3>Live chat</h3><small>ROOM MESSAGES</small></div><div id="chat-messages" class="chat-messages"><p class="empty">Loading chat…</p></div><form id="chat-form" class="chat-form"><input id="chat-input" type="text" maxlength="300" placeholder="Message your opponent…" autocomplete="off"><button id="send-chat" class="primary" type="submit">Send</button></form></section>
       </section>
       <div id="message" class="message"></div>
     </main>`);
@@ -316,8 +316,21 @@ async function refreshRoom() {
     else if (data.state === "round-complete") { controls = guesses + controls; }
     const playArea = $("#play-area");
     if (playArea && playArea.dataset.rendered !== controls) {
+      const focused = playArea.contains(document.activeElement) ? document.activeElement : null;
+      const focusedId = focused?.id;
+      const focusedValue = focused?.value;
+      const selectionStart = focused?.selectionStart;
+      const selectionEnd = focused?.selectionEnd;
       playArea.innerHTML = controls;
       playArea.dataset.rendered = controls;
+      if (focusedId) {
+        const restored = document.getElementById(focusedId);
+        if (restored) {
+          restored.value = focusedValue ?? "";
+          restored.focus({ preventScroll: true });
+          try { if (selectionStart != null) restored.setSelectionRange(selectionStart, selectionEnd); } catch {}
+        }
+      }
     }
     if ($("#view-summary")) $("#view-summary").onclick = () => {
       const panel = $("#round-summary");
@@ -337,6 +350,16 @@ async function refreshRoom() {
     };
     if (data.state === "playing" && data.game?.deadline) startTurnCountdown(data.game.deadline);
     else if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; lastBeepSecond = null; activeDeadline = null; }
+    const activityToggle = $("#activity-toggle");
+    const activityHistory = $("#history");
+    if (activityToggle && activityHistory && !activityToggle.dataset.bound) {
+      activityToggle.dataset.bound = "1";
+      activityToggle.onclick = () => {
+        activityHistory.hidden = !activityHistory.hidden;
+        activityToggle.setAttribute("aria-expanded", String(!activityHistory.hidden));
+        activityToggle.querySelector("strong").textContent = activityHistory.hidden ? "Show history ↓" : "Hide history ↑";
+      };
+    }
     if ($("#history")) $("#history").innerHTML = (data.history || []).slice().reverse().map((item) =>
       `<div class="history-item"><span>${safe(item.playerName)} guessed <b>${item.number}</b></span><strong>${safe(item.hint)}</strong></div>`
     ).join("") || `<p class="empty">No guesses yet. The battle is about to begin.</p>`;
@@ -376,13 +399,17 @@ async function refreshRoom() {
       } catch (error) { showMessage(error.message); }
     };
     if ($("#submit-guess")) $("#submit-guess").onclick = async () => {
+      const submitButton = $("#submit-guess");
+      if (submitButton.disabled) return;
+      submitButton.disabled = true;
+      submitButton.textContent = "Submitting…";
       unlockGameAudio();
       try {
         const rawNumber = ($("#guess-number")?.value || "").trim(); const number = Number(rawNumber); if (!/^[0-9]{1,3}$/.test(rawNumber) || number < 1 || number > 100) throw new Error("Enter a number from 1 to 100.");
         const result = await api("guess", { roomId: room, number });
         showMessage(result.hint);
         await refreshRoom();
-      } catch (error) { showMessage(error.message); }
+      } catch (error) { showMessage(error.message); if ($("#submit-guess")) { $("#submit-guess").disabled = false; $("#submit-guess").textContent = "Submit guess"; } }
     };
     if ($("#back-home")) $("#back-home").onclick = home;
   } catch (error) {
