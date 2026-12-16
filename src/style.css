@@ -41,3 +41,11 @@
 .summary-player strong{font-size:28px;color:var(--cyan);font-variant-numeric:tabular-nums}
 .round-summary>p{font-size:10px;color:#92a3bb;margin:12px 0 2px}
 @media(max-width:420px){.result-stats{gap:7px}.result-stats div{padding:10px 6px}.result-stats strong{font-size:20px}.result-stats span{font-size:7px}.winner-name{font-size:clamp(38px,11vw,54px)}}
+
+.activity-toggle{width:100%;min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 2px;background:transparent;color:#b8c5d7;text-align:left;border-radius:8px}
+.activity-toggle>span{display:flex;flex-direction:column;gap:4px}
+.activity-toggle b{font-size:11px;letter-spacing:1.5px}
+.activity-toggle small{font-size:9px;color:#8192aa;font-weight:500;letter-spacing:.3px}
+.activity-toggle strong{font-size:10px;color:var(--cyan);white-space:nowrap}
+#history[hidden]{display:none}
+#submit-guess:disabled{opacity:.65;cursor:wait;filter:saturate(.65)}
