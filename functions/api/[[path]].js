@@ -34,13 +34,13 @@ export async function onRequest({ request, env }) {
     }
     if (action === "join" && request.method === "POST") {
       const id = String(data.roomId || ""); if (!validCode(id)) return fail("Room code must have 6 digits.");
-      const name = cleanName(data.name);
+      const name = cleanName(data.name); const avatar = cleanAvatar(data.avatar);
       const result = await env.DB.prepare("UPDATE rooms SET player2_token = ?, player2_name = ?, player2_avatar = ?, state = 'choosing' WHERE id = ? AND state = 'waiting' AND player2_token IS NULL AND player1_token <> ?").bind(token, name, avatar, id, token).run();
       if (!result.meta.changes) { const room = await getRoom(env.DB, id); if (!room) return fail("Room not found.", 404); if (room.player1_token === token || room.player2_token === token) return json({ roomId: id }); return fail("Room is full or already started.", 409); }
       return json({ roomId: id });
     }
     if (action === "match" && request.method === "POST") {
-      const name = cleanName(data.name);
+      const name = cleanName(data.name); const avatar = cleanAvatar(data.avatar);
       const waiting = await env.DB.prepare("SELECT id FROM rooms WHERE state = 'waiting' AND player2_token IS NULL AND player1_token <> ? ORDER BY created_at ASC LIMIT 10").bind(token).all();
       for (const candidate of waiting.results || []) {
         const result = await env.DB.prepare("UPDATE rooms SET player2_token = ?, player2_name = ?, player2_avatar = ?, state = 'choosing' WHERE id = ? AND state = 'waiting' AND player2_token IS NULL").bind(token, name, avatar, candidate.id).run();
