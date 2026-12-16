@@ -78,6 +78,10 @@ export async function api(action, data = {}, method = "POST") {
     savePlayerId(code, playerId);
     return { roomId: code };
   }
+  if (action === "history") {
+    const result = await request("/api/history", "GET");
+    return result;
+  }
   if (action === "match") throw new Error("Random matchmaking is not available on the connected legacy server yet. Use a room code.");
   const code = data.roomId || "";
   const playerId = savedPlayerId(code);
