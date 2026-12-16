@@ -12,6 +12,7 @@ Keep every folder and file in this structure. Do not flatten files when uploadin
 - `src/style.css`
 - `functions/api/[[path]].js`
 - `migrations/0001_init.sql`
+- `migrations/0002_player_avatars.sql`
 - `package.json`
 
 ## Deploy using Cloudflare Pages (free-tier setup)
