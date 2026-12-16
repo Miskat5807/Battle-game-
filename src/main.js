@@ -51,7 +51,7 @@ function home() {
   history.replaceState({}, "", location.pathname);
   shell(`
     <main class="hero">
-      <div class="eyebrow"><span></span> REAL-TIME 1 VS 1 GAME</div>
+      <div class="hero-badge"><i></i> LIVE 1 VS 1 ARENA <b>•</b> FREE TO PLAY</div>
       <h1>GUESS SMART.<br><em>WIN THE BATTLE.</em></h1>
       <p class="intro">Challenge a friend, lock your secret number, and take turns guessing. First to find the number wins.</p>
       <section class="panel">
@@ -106,9 +106,9 @@ async function enterRoom(id) {
   history.replaceState({}, "", `${location.pathname}?room=${id}`);
   shell(`
     <main class="game">
-      <div class="game-head"><div><div class="eyebrow">PRIVATE MATCH</div><h1>ROOM <em>${id}</em></h1></div><button id="leave" class="small-btn">Leave</button></div>
+      <div class="game-head"><div><div class="eyebrow"><span></span> PRIVATE MATCH</div><h1>THE <em>ARENA</em></h1><p class="room-code-label">ROOM CODE <strong>${id}</strong></p></div><button id="leave" class="small-btn">← Home</button></div>
       <section class="panel room-panel">
-        <div class="share-row"><span>INVITE YOUR OPPONENT</span><button id="share" class="copy-btn">Share invite ↗</button></div>
+        <div class="share-row"><div><small>YOUR BATTLE LOBBY</small><strong>Invite your opponent</strong></div><button id="share" class="copy-btn">Share invite ↗</button></div>
         <div id="players" class="players"></div>
         <div id="status" class="status">Loading match…</div>
         <div id="play-area"></div>
@@ -146,11 +146,11 @@ async function refreshRoom() {
     $("#status").textContent = status;
     let controls = "";
     if (data.state === "choosing" && !data.meReady) {
-      controls = `<div class="game-action"><h2>Choose your secret</h2><p>Pick a number from 1 to 100. Your opponent cannot see it.</p><input id="secret-number" type="number" min="1" max="100" placeholder="1–100" inputmode="numeric"><button id="lock-secret" class="primary">Lock my number</button></div>`;
+      controls = `<div class="game-action"><small>01 · SECRET NUMBER</small><h2>Lock your number</h2><p>Pick a number from 1 to 100. Your opponent cannot see it.</p><input id="secret-number" type="number" min="1" max="100" placeholder="1–100" inputmode="numeric"><button id="lock-secret" class="primary">Lock my number</button></div>`;
     } else if (data.state === "choosing" && data.meReady) {
       controls = `<div class="waiting-note">✓ Your secret is locked. Waiting for your opponent…</div>`;
     } else if (data.state === "playing" && data.myTurn) {
-      controls = `<div class="game-action"><h2>Guess the number</h2><p>Enter your guess. The hint will tell you higher or lower.</p><input id="guess-number" type="number" min="1" max="100" placeholder="Your guess" inputmode="numeric"><button id="submit-guess" class="primary">Submit guess</button></div>`;
+      controls = `<div class="game-action"><small>02 · YOUR TURN</small><h2>Make your move</h2><p>Enter your guess. The hint will tell you higher or lower.</p><input id="guess-number" type="number" min="1" max="100" placeholder="Your guess" inputmode="numeric"><button id="submit-guess" class="primary">Submit guess</button></div>`;
     } else if (data.state === "playing") {
       controls = `<div class="waiting-note">Opponent is thinking. Your turn will appear here.</div>`;
     } else if (data.state === "finished") {
