@@ -19,3 +19,5 @@
 .round-option.active{border-color:var(--cyan);background:linear-gradient(145deg,#35e0d027,#9875ff20);color:var(--cyan);box-shadow:0 0 0 2px #35e0d012}
 .brand-mark .brand-photo{object-fit:cover}
 @media(max-width:360px){.round-picker{gap:4px}.round-option{font-size:16px;min-height:54px}}
+
+.turn-clock{margin:16px auto 20px;padding:16px;text-align:center;border:1px solid #35445d;border-radius:15px;background:linear-gradient(145deg,#10283a,#111a2b);max-width:260px;display:flex;flex-direction:column;gap:5px}.turn-clock span{font-size:9px;letter-spacing:2px;font-weight:900;color:#91a9c4}.turn-clock strong{font-size:42px;line-height:1.1;font-variant-numeric:tabular-nums;color:#35e0d0}.turn-clock small{font-size:9px;color:#8294ad}.turn-clock strong.urgent{color:#ff6b6b;text-shadow:0 0 18px #ff6b6b55}
