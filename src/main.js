@@ -1,4 +1,5 @@
 import { api } from "./api.js";
+import { auth, signInWithGoogle, watchAuth, logOut } from "../firebase.js";
 import "./style.css";
 
 const $ = (selector) => document.querySelector(selector);
@@ -49,6 +50,33 @@ function shell(content) {
       ${content}
       <footer>© MISTRADER · PLAY FAIR · HAVE FUN</footer>
     </div>`;
+}
+function loginScreen() {
+  stopPolling();
+  shell(`
+    <main class="hero">
+      <div class="hero-badge"><i></i> SECURE PLAYER ACCESS</div>
+      <h1>WELCOME TO<br><em>NUMBER BATTLE.</em></h1>
+      <p class="intro">Sign in with Google to save your player identity and play private matches with friends.</p>
+      <section class="panel">
+        <button id="google-login" class="primary">Continue with Google</button>
+        <div id="login-message" class="message"></div>
+      </section>
+    </main>`);
+  $("#google-login").onclick = async () => {
+    const button = $("#google-login");
+    button.disabled = true;
+    button.textContent = "Connecting to Google…";
+    $("#login-message").textContent = "";
+    try { await signInWithGoogle(); }
+    catch (error) {
+      $("#login-message").textContent = error.code === "auth/unauthorized-domain"
+        ? "This website domain is not authorized in Firebase Authentication."
+        : error.message || "Google sign-in failed. Please try again.";
+      button.disabled = false;
+      button.textContent = "Continue with Google";
+    }
+  };
 }
 function home() {
   stopPolling();
@@ -195,8 +223,17 @@ async function refreshRoom() {
     showMessage(error.message);
   }
 }
-home();
-const invite = new URLSearchParams(location.search).get("room");
-if (invite) {
-  // The code is prefilled on the home screen; the player chooses Join.
-}
+watchAuth((user) => {
+  if (user) {
+    const invite = new URLSearchParams(location.search).get("room");
+    if (invite) {
+      home();
+      const codeInput = $("#room-code");
+      if (codeInput) codeInput.value = invite;
+    } else {
+      home();
+    }
+  } else {
+    loginScreen();
+  }
+});
