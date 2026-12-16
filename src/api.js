@@ -1,33 +1,87 @@
+import { auth, ensureFirebaseUser } from "../firebase.js";
 const PLAYER_KEY = "mistrader-number-battle-player-v1";
 const API_BASE = "https://patient-lab-ed04mistradergamev2.miskat5807.workers.dev";
 
-function playerToken() {
-  let token = localStorage.getItem(PLAYER_KEY);
-  if (!token) {
-    token = crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", "");
-    localStorage.setItem(PLAYER_KEY, token);
-  }
-  return token;
+async function authHeaders() {
+  const user = await ensureFirebaseUser();
+  const token = await user.getIdToken();
+  return { "content-type": "application/json", "Authorization": `Bearer ${token}` };
 }
-
-export async function api(action, data = {}, method = "POST") {
-  const url = new URL(`/api/${action}`, API_BASE);
-  const options = {
-    method,
-    headers: {
-      "content-type": "application/json",
-      "x-player-token": playerToken()
-    }
-  };
-  if (method === "GET") {
-    for (const [key, value] of Object.entries(data)) {
-      url.searchParams.set(key, String(value));
-    }
-  } else {
-    options.body = JSON.stringify(data);
-  }
-  const response = await fetch(url, options);
+function savedPlayerId(code) {
+  try { return JSON.parse(localStorage.getItem(PLAYER_KEY) || "{}")[code] || ""; } catch { return ""; }
+}
+function savePlayerId(code, id) {
+  let map = {};
+  try { map = JSON.parse(localStorage.getItem(PLAYER_KEY) || "{}"); } catch {}
+  map[code] = id;
+  localStorage.setItem(PLAYER_KEY, JSON.stringify(map));
+}
+async function request(path, method = "GET", body) {
+  const headers = await authHeaders();
+  const response = await fetch(new URL(path, API_BASE), {
+    method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) })
+  });
   const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.error || `Request failed (${response.status})`);
+  if (!response.ok || result.success === false) {
+    throw new Error(result.message || result.error || `Request failed (${response.status})`);
+  }
   return result;
+}
+function normalize(raw, code, playerId) {
+  const players = raw.players || [];
+  const me = players.find(p => p.id === playerId);
+  const game = raw.game || {};
+  let state = raw.status === "waiting" ? "waiting" : raw.status === "finished" ? "finished" : "playing";
+  let myTurn = false, meReady = false;
+  if (raw.status === "playing") {
+    if (game.completed) state = "round-complete";
+    else if (!game.secretLocked) {
+      state = "choosing";
+      meReady = game.setterId !== playerId;
+    } else {
+      myTurn = game.guesserId === playerId;
+    }
+  }
+  const history = (raw.history || []).flatMap(round =>
+    (round.attempts || []).filter(a => a.number != null).map(a => ({
+      playerName: players.find(p => p.id === round.guesserId)?.name || "Player",
+      number: a.number,
+      hint: a.result === "CORRECT" ? "Correct! 🎯" : a.result === "HIGHER" ? "Higher ↑" : "Lower ↓",
+      round: round.round
+    }))
+  );
+  const winnerId = raw.finalResult?.winnerId || game.winnerId;
+  return {
+    roomId: code, state, players: players.map(p => ({ name: p.name, ready: p.id === game.setterId ? !!game.secretLocked : true })),
+    history, myTurn, meReady, youWon: winnerId === playerId,
+    winnerName: players.find(p => p.id === winnerId)?.name || "",
+    isCreator: raw.creatorId === playerId, roundsPerPlayer: raw.roundsPerPlayer || raw.rounds,
+    currentRound: raw.currentRound, totalRounds: raw.totalRounds,
+    game, finalResult: raw.finalResult
+  };
+}
+export async function api(action, data = {}, method = "POST") {
+  if (action === "create") {
+    const result = await request("/api/rooms", "POST", { name: data.name, rounds: data.rounds || 2 });
+    savePlayerId(result.code, result.playerId);
+    return { roomId: result.code };
+  }
+  if (action === "join") {
+    const code = String(data.roomId || "").toUpperCase();
+    const result = await request(`/api/rooms/${encodeURIComponent(code)}/join`, "POST", { name: data.name });
+    savePlayerId(code, result.playerId);
+    return { roomId: code };
+  }
+  if (action === "match") throw new Error("Random matchmaking is not available on the connected legacy server yet. Use a room code.");
+  const code = data.roomId || "";
+  const playerId = savedPlayerId(code);
+  if (!playerId) throw new Error("Player session not found on this device. Join the room again.");
+  if (action === "room") {
+    const result = await request(`/api/rooms/${encodeURIComponent(code)}`);
+    return normalize(result.room, code, playerId);
+  }
+  const routes = { start: "start", secret: "lock", guess: "guess", "next-round": "next-round" };
+  if (!routes[action]) throw new Error("Unknown game action.");
+  const result = await request(`/api/rooms/${encodeURIComponent(code)}/${routes[action]}`, "POST", data);
+  return result.room ? normalize(result.room, code, playerId) : result;
 }
