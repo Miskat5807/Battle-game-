@@ -6,6 +6,10 @@ let room = "";
 let pollTimer = null;
 const AVATAR_KEY = "mistrader-number-battle-avatar-v1";
 let selectedAvatar = localStorage.getItem(AVATAR_KEY) || "";
+const NAME_KEY = "mistrader-number-battle-name";
+const SETTINGS_KEY = "mistrader-number-battle-settings";
+let savedName = localStorage.getItem(NAME_KEY) || "";
+let settings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{"motion":true}');
 
 function showMessage(message) {
   const el = $("#message");
@@ -31,7 +35,7 @@ async function compressAvatar(file) {
   return canvas.toDataURL("image/jpeg", 0.62);
 }
 function playerName() {
-  return ($("#player-name")?.value || "Player").trim().slice(0, 18) || "Player";
+  return ($("#player-name")?.value || savedName || "Player").trim().slice(0, 18) || "Player";
 }
 function shell(content) {
   $("#app").innerHTML = `
@@ -56,7 +60,7 @@ function home() {
       <p class="intro">Challenge a friend, lock your secret number, and take turns guessing. First to find the number wins.</p>
       <section class="panel">
         <label for="player-name">YOUR PLAYER NAME</label>
-        <input id="player-name" maxlength="18" placeholder="Enter your name" autocomplete="nickname" />
+        <input id="player-name" maxlength="18" placeholder="Enter your name" autocomplete="nickname" value="${safe(savedName)}" />
         <label for="avatar-file">PROFILE PHOTO (OPTIONAL)</label>
         <div class="avatar-picker"><img id="avatar-preview" alt="Profile preview" src="" /><div><input id="avatar-file" type="file" accept="image/*" /><small>Choose a photo. It is saved only when you select it.</small></div><button id="remove-avatar" type="button" class="small-btn">Remove</button></div>
         <button id="create" class="primary">＋ Create private room</button>
@@ -66,6 +70,7 @@ function home() {
         <input id="room-code" inputmode="numeric" maxlength="6" placeholder="000000" />
         <button id="join" class="outline">Join room <b>→</b></button>
       </section>
+      <nav class="quick-nav"><button id="open-profile" class="nav-tile"><span>◉</span><b>My profile</b><small>Photo & player name</small></button><button id="open-settings" class="nav-tile"><span>⚙</span><b>Settings</b><small>App preferences</small></button><div class="nav-tile disabled"><span>♛</span><b>Leaderboard</b><small>Coming soon</small></div></nav>
       <div class="features">
         <div><b>01</b><span>Private rooms</span></div>
         <div><b>02</b><span>Live turns</span></div>
@@ -74,6 +79,9 @@ function home() {
       <div id="message" class="message"></div>
     </main>`);
   const preview = $("#avatar-preview");
+  $("#player-name").onchange = () => { savedName = playerName(); localStorage.setItem(NAME_KEY, savedName); };
+  $("#open-profile").onclick = profileScreen;
+  $("#open-settings").onclick = settingsScreen;
   if (preview) { preview.src = selectedAvatar || ""; preview.style.display = selectedAvatar ? "block" : "none"; }
   $("#avatar-file").onchange = async (event) => {
     const file = event.target.files?.[0]; if (!file) return;
@@ -101,7 +109,7 @@ function home() {
   const invite = new URLSearchParams(location.search).get("room");
   if (invite) $("#room-code").value = invite;
 }
-async function enterRoom(id) {
+function profileScreen() {\n stopPolling();\n shell('<main class="subpage"><div class="subpage-head"><button id="profile-back" class="small-btn">← Back</button><span class="section-kicker">PLAYER IDENTITY</span></div><section class="panel profile-panel"><div class="profile-cover"><div class="profile-avatar-wrap" id="profile-cover-avatar"></div><div><span class="section-kicker">MISTRADER PLAYER</span><h1 class="profile-title" id="profile-cover-name"></h1><p>Make your player identity yours.</p></div></div><label for="profile-name">PLAYER NAME</label><input id="profile-name" maxlength="18" placeholder="Enter your player name"><label for="profile-photo">PROFILE PICTURE</label><div class="avatar-picker"><img id="profile-preview" alt="Photo preview" src=""><div><input id="profile-photo" type="file" accept="image/*"><small>Stored on this device and shared with your opponent during a match.</small></div><button id="profile-remove-photo" type="button" class="small-btn">Remove</button></div><button id="profile-save" class="primary profile-save">Save profile <b>→</b></button><div id="profile-message" class="message"></div></section></main>');\n $("#profile-back").onclick = home;\n $("#profile-name").value = savedName;\n $("#profile-cover-name").textContent = savedName || "Your profile";\n const draw = () => { $("#profile-cover-avatar").innerHTML = selectedAvatar ? '<img class="profile-avatar" src="' + safe(selectedAvatar) + '" alt="Profile photo">' : '<div class="profile-avatar-fallback">' + safe((savedName || "P").slice(0,1).toUpperCase()) + '</div>'; $("#profile-preview").src = selectedAvatar || ""; $("#profile-preview").style.display = selectedAvatar ? "block" : "none"; }; draw();\n $("#profile-photo").onchange = async e => { const file=e.target.files && e.target.files[0]; if(!file)return; try { selectedAvatar=await compressAvatar(file); draw(); } catch { $("#profile-message").textContent="Could not load this image. Try another."; } };\n $("#profile-remove-photo").onclick = () => { selectedAvatar=""; draw(); $("#profile-photo").value=""; };\n $("#profile-save").onclick = () => { savedName=($("#profile-name").value || "Player").trim().slice(0,18) || "Player"; localStorage.setItem(NAME_KEY,savedName); if(selectedAvatar)localStorage.setItem(AVATAR_KEY,selectedAvatar);else localStorage.removeItem(AVATAR_KEY); $("#profile-cover-name").textContent=savedName; $("#profile-message").textContent="Profile saved on this device."; draw(); };\n}\nfunction settingsScreen() {\n stopPolling();\n shell('<main class="subpage"><div class="subpage-head"><button id="settings-back" class="small-btn">← Back</button><span class="section-kicker">PREFERENCES</span></div><section class="panel settings-panel"><div class="section-kicker">APP EXPERIENCE</div><h1 class="settings-title">Settings</h1><div class="setting-row"><div><b>Motion effects</b><small>Use subtle transitions and animations.</small></div><label class="switch"><input id="motion-toggle" type="checkbox"><span></span></label></div><div class="setting-row"><div><b>Profile photo</b><small id="photo-setting-note"></small></div><span class="setting-value">OPTIONAL</span></div><div class="setting-row"><div><b>Game rules</b><small>1 vs 1 · numbers 1–100 · Higher / Lower clues · turn-based play.</small></div><span class="setting-value">FIXED</span></div><button id="settings-done" class="primary profile-save">Done <b>→</b></button></section></main>');\n $("#settings-back").onclick = home; $("#settings-done").onclick = home; $("#motion-toggle").checked = settings.motion !== false; $("#photo-setting-note").textContent = selectedAvatar ? "A photo is saved on this device." : "No photo selected."; $("#motion-toggle").onchange = e => { settings.motion=e.target.checked; localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings)); document.documentElement.classList.toggle("reduce-motion",!settings.motion); };\n}\nasync function enterRoom(id) {
   room = id;
   history.replaceState({}, "", `${location.pathname}?room=${id}`);
   shell(`
