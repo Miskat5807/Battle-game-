@@ -159,7 +159,7 @@ function home() {
 }
 function profileScreen() {
  stopPolling();
- shell('<main class="subpage"><div class="subpage-head"><button id="profile-back" class="small-btn">← Back</button><span class="section-kicker">PLAYER IDENTITY</span></div><section class="panel profile-panel"><div class="profile-cover"><div class="profile-avatar-wrap" id="profile-cover-avatar"></div><div><span class="section-kicker">MISTRADER PLAYER</span><h1 class="profile-title" id="profile-cover-name"></h1><p>Make your player identity yours.</p></div></div><label for="profile-name">PLAYER NAME</label><input id="profile-name" maxlength="18" placeholder="Enter your player name"><label for="profile-photo">PROFILE PICTURE</label><div class="avatar-picker"><img id="profile-preview" alt="Photo preview" src=""><div><input id="profile-photo" type="file" accept="image/*"><small>Stored on this device and shared with your opponent during a match.</small></div><button id="profile-remove-photo" type="button" class="small-btn">Remove</button></div><button id="profile-save" class="primary profile-save">Save profile <b>→</b></button><button id="profile-logout" type="button" class="small-btn">Sign out</button><div id="profile-message" class="message"></div></section></main>');
+ shell('<main class="subpage"><div class="subpage-head"><button id="profile-back" class="small-btn">← Back</button><span class="section-kicker">PLAYER IDENTITY</span></div><section class="panel profile-panel"><div class="profile-cover"><div class="profile-avatar-wrap" id="profile-cover-avatar"></div><div><span class="section-kicker">MISTRADER PLAYER</span><h1 class="profile-title" id="profile-cover-name"></h1><p>Make your player identity yours.</p></div></div><label for="profile-name">PLAYER NAME</label><input id="profile-name" maxlength="18" placeholder="Enter your player name"><label for="profile-photo">PROFILE PICTURE</label><div class="avatar-picker"><img id="profile-preview" alt="Photo preview" src=""><div><input id="profile-photo" type="file" accept="image/*"><small>Stored on this device and shared with your opponent during a match.</small></div><button id="profile-remove-photo" type="button" class="small-btn">Remove</button></div><button id="profile-save" class="primary profile-save">Save profile <b>→</b></button><button id="profile-logout" type="button" class="small-btn">Sign out</button><div id="profile-message" class="message"></div></section><section class="panel profile-panel"><div class="section-kicker">YOUR RECORD</div><h2>Match history</h2><div id="profile-stats" class="result-stats"><div><strong>—</strong><span>MATCHES</span></div><div><strong>—</strong><span>WIN RATE</span></div></div><div id="profile-record" class="result-stats"><div><strong>—</strong><span>WINS</span></div><div><strong>—</strong><span>LOSSES</span></div><div><strong>—</strong><span>DRAWS</span></div></div><div id="profile-history"><p class="empty">Loading your match history…</p></div></section></main>');
  $("#profile-back").onclick = home;
  $("#profile-name").value = savedName;
  $("#profile-cover-name").textContent = savedName || "Your profile";
@@ -168,6 +168,22 @@ function profileScreen() {
  $("#profile-remove-photo").onclick = () => { selectedAvatar=""; draw(); $("#profile-photo").value=""; };
  $("#profile-save").onclick = () => { savedName=($("#profile-name").value || "Player").trim().slice(0,18) || "Player"; localStorage.setItem(NAME_KEY,savedName); if(selectedAvatar)localStorage.setItem(AVATAR_KEY,selectedAvatar);else localStorage.removeItem(AVATAR_KEY); $("#profile-cover-name").textContent=savedName; $("#profile-message").textContent="Profile saved on this device."; draw(); };
  $("#profile-logout").onclick = async () => { try { await logOut(); } catch (error) { $("#profile-message").textContent = error.message; } };
+ const loadMatchHistory = async () => {
+   try {
+     const result = await api("history", {}, "GET");
+     const items = result.history || [];
+     const wins = items.filter(x => x.outcome === "WIN").length;
+     const losses = items.filter(x => x.outcome === "LOSS").length;
+     const draws = items.filter(x => x.outcome === "DRAW").length;
+     const rate = items.length ? Math.round(wins / items.length * 100) : 0;
+     $("#profile-stats").innerHTML = '<div><strong>'+items.length+'</strong><span>MATCHES</span></div><div><strong>'+rate+'%</strong><span>WIN RATE</span></div>';
+     $("#profile-record").innerHTML = '<div><strong>'+wins+'</strong><span>WINS</span></div><div><strong>'+losses+'</strong><span>LOSSES</span></div><div><strong>'+draws+'</strong><span>DRAWS</span></div>';
+     $("#profile-history").innerHTML = items.length ? items.map(x => '<details class="history-item"><summary><b>'+safe(x.opponentName || "Opponent")+'</b> · '+safe(x.outcome)+'<small>'+safe(new Date(x.completedAt || Date.now()).toLocaleDateString())+' · '+safe(x.totalRounds || 0)+' rounds · '+safe(x.myAttempts || 0)+' vs '+safe(x.opponentAttempts || 0)+' attempts</small></summary><p>'+safe(x.summary || "Match summary")+'</p></details>').join("") : '<p class="empty">No completed matches yet. Your results will appear here.</p>';
+   } catch (error) {
+     $("#profile-history").innerHTML = '<p class="empty">Match history is not available yet. '+safe(error.message)+'</p>';
+   }
+ };
+ loadMatchHistory();
 }
 function settingsScreen() {
  stopPolling();
